@@ -1,8 +1,8 @@
 {
   "cloud_cap": 10,
   "engine": "D:\\codecj\\agentbudget\\projects\\agentbudget4cj\\bin\\agentbudget4cj.exe",
-  "engine_sha256": "d891c75ec959fc84b564e4ef6ba91054e2fb1c2f7e1a8a59fb5d2a3dc588ab4f",
-  "git_head": "95d52c4bd24a3c685733518bcbcfadde8335d621",
+  "engine_sha256": "a53f677f82632ebb1f70fa67395740b0905a3d1cf3c222722a9e4104b5fd584d",
+  "git_head": "b48e952f4041db332ebd8fe7a096e057a5c8b02a",
   "grids": {
     "rtt": {
       "ks": [

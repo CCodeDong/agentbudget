@@ -548,6 +548,11 @@ def main():
     write_csv(out / "sensitivity.csv",
               ["signal", "subset", "first_pct_over_5", "first_pct_over_10",
                "slope_per_10pct"], sensitivity)
+    # Machine-readable twin of summary.csv; tools/reproduce.py reads this to
+    # recover the grid a suite claims to cover.
+    (out / "summary.json").write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+        encoding="utf-8")
 
     meta = {
         "engine": str(Path(args.engine).resolve()),

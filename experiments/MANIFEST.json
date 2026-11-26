@@ -1,5 +1,5 @@
 {
-  "python": "3.13.12",
+  "python": "3.15.1",
   "platform": "Windows 11",
   "suites": [
     {
@@ -13,6 +13,7 @@
         "--utils",
         "0.25,0.55,0.85"
       ],
+      "script": "experiment.py",
       "historical": false,
       "runs": 540,
       "runs_csv_sha256_16": "be850de483f1bed8"
@@ -30,6 +31,7 @@
         "--ks",
         "1,2,3,5,8"
       ],
+      "script": "experiment.py",
       "historical": false,
       "runs": 300,
       "runs_csv_sha256_16": "d595560861ce467a"
@@ -48,6 +50,7 @@
         "--ks",
         "3"
       ],
+      "script": "experiment.py",
       "historical": false,
       "runs": 180,
       "runs_csv_sha256_16": "1e3226553525a67a"
@@ -68,6 +71,7 @@
         "--summary-budgets",
         "20,40,80,160,320"
       ],
+      "script": "experiment.py",
       "historical": false,
       "runs": 300,
       "runs_csv_sha256_16": "d4970b8620fd5388"
@@ -86,6 +90,7 @@
         "--ks",
         "0,1,3,5,8"
       ],
+      "script": "experiment.py",
       "historical": false,
       "runs": 450,
       "runs_csv_sha256_16": "e75d8865b95e92f9"
@@ -104,6 +109,7 @@
         "--ks",
         "-50,0,1,3,5,8"
       ],
+      "script": "experiment.py",
       "historical": false,
       "runs": 540,
       "runs_csv_sha256_16": "77751ad396b203d1"
@@ -121,6 +127,7 @@
         "--utils",
         "0.25,0.55,0.85"
       ],
+      "script": "experiment.py",
       "historical": false,
       "runs": 540,
       "runs_csv_sha256_16": "d857d12a442fcdd7"
@@ -132,6 +139,7 @@
         "--limit",
         "3"
       ],
+      "script": "experiment.py",
       "historical": false,
       "runs": 18,
       "runs_csv_sha256_16": "46ccf228eff0ad27"
@@ -150,14 +158,55 @@
         "--limit",
         "2"
       ],
+      "script": "experiment.py",
       "historical": false,
       "runs": 12,
       "runs_csv_sha256_16": "2d7890b5d5568f71"
     },
     {
+      "out": "results_noise",
+      "why": "§7 (docs/15) — signal-error propagation: four signals at +/-10/25/50%, decision-flip rates. Its own driver, not experiment.py.",
+      "args": [
+        "--signals",
+        "score,token,rtt,util",
+        "--pcts",
+        "10,25,50",
+        "--seeds",
+        "20"
+      ],
+      "script": "noise_experiment.py",
+      "historical": false,
+      "runs": 146940,
+      "runs_csv_sha256_16": "246d4fa71dc81298"
+    },
+    {
+      "out": "results_msgmode",
+      "why": "§7 (docs/16) — util=0.45 message-form recovery: legacy / guaranteed / auto renderings of the same 30 tasks.",
+      "args": [
+        "--multiturn",
+        "--modes",
+        "budget",
+        "--nets",
+        "wifi",
+        "--utils",
+        "0.45",
+        "--ks",
+        "3",
+        "--summary-budgets",
+        "40",
+        "--msg-mode",
+        "legacy,guaranteed,auto"
+      ],
+      "script": "experiment.py",
+      "historical": false,
+      "runs": 90,
+      "runs_csv_sha256_16": "27143f3460b500d6"
+    },
+    {
       "out": "results",
       "why": "SUPERSEDED — the original five-tool run, produced before the retrieval normalisation fix. Kept as the record of that defect, but it must never be compared against results_pool15_fixed.",
       "args": null,
+      "script": "experiment.py",
       "historical": true,
       "runs": 540,
       "runs_csv_sha256_16": "a4343658aefef6ee"
@@ -166,6 +215,7 @@
       "out": "results_pool15",
       "why": "SUPERSEDED — the fifteen-tool run before the retrieval fix; this is the evidence for the stopword defect (k=3 gave 0.900).",
       "args": null,
+      "script": "experiment.py",
       "historical": true,
       "runs": 540,
       "runs_csv_sha256_16": "2a053f033d120bbb"
@@ -174,6 +224,12 @@
   "derived": [
     {
       "label": "codec chain analysis (no model)"
+    },
+    {
+      "label": "codec guarantee scan (no model)"
+    },
+    {
+      "label": "noise-propagation figure"
     },
     {
       "label": "token estimator audit"
@@ -190,41 +246,10 @@
   ],
   "figures": [
     {
-      "name": "fig1_pareto_k.png",
-      "sha256_16": "cd0cb31cde255e43"
-    },
-    {
-      "name": "fig2_pool_size.png",
-      "sha256_16": "7ea8ecd2b892a638"
-    },
-    {
-      "name": "fig3_message_form.png",
-      "sha256_16": "bd1810d6bd03521d"
-    },
-    {
-      "name": "fig4_routing.png",
-      "sha256_16": "22070d9a7e717550"
-    },
-    {
-      "name": "fig5_retrieval_fix.png",
-      "sha256_16": "d1da9d404f3382bb"
-    },
-    {
-      "name": "fig6_a2a_envelope.png",
-      "sha256_16": "6d19926fa04904a7"
-    },
-    {
-      "name": "fig7_summary_budget.png",
-      "sha256_16": "42993e52b9f3dc65"
-    },
-    {
-      "name": "fig8_adaptive_k.png",
-      "sha256_16": "a71ce194c65b3b5b"
-    },
-    {
-      "name": "fig9_score_driven_k.png",
-      "sha256_16": "9e8774d7ad8d947b"
+      "path": "experiments\\results_noise\\fig10_noise_propagation.svg",
+      "name": "fig10_noise_propagation.svg",
+      "sha256_16": "22406452600f2e24"
     }
   ],
-  "total_runs": 3960
+  "total_runs": 150990
 }
