@@ -120,8 +120,42 @@ func normalizeQueryWords(qLower: String): ArrayList<String> {
 public class ToolPool {
     private let tools: ArrayList<ToolSpec>
 
+    // Error-injection state for the error-propagation study. Zero means the
+    // pool behaves exactly as before, which is what the shipped scheduler and
+    // every pre-existing experiment rely on.
+    private var noisePct: Int64 = 0
+    private var noiseSeed: Int64 = 0
+
     public init() {
         this.tools = ArrayList<ToolSpec>()
+    }
+
+    /**
+     * Inject a deterministic +/- pct percent error into every retrieval score.
+     *
+     * Applied inside `scorePrepared` so that the score-driven k (via
+     * `scoreAll`) and the actual schema selection (via
+     * `selectTopKPrepared`) see the same noisy scores. Perturbing either
+     * caller separately would let k and the selected set disagree.
+     */
+    public func setNoise(pct: Int64, seed: Int64): Unit {
+        var p = pct
+        if (p < 0) {
+            p = 0
+        }
+        if (p > 100) {
+            p = 100
+        }
+        this.noisePct = p
+        this.noiseSeed = seed
+    }
+
+    public func getNoisePct(): Int64 {
+        return this.noisePct
+    }
+
+    public func getNoiseSeed(): Int64 {
+        return this.noiseSeed
     }
 
     public func add(t: ToolSpec): Unit {
@@ -175,6 +209,12 @@ public class ToolPool {
             if (t.getParamLower().contains(word)) {
                 s += 1
             }
+        }
+        if (this.noisePct > 0 && s > 0) {
+            // Keyed on the tool name and the query, not on the pool index: the
+            // same tool keeps its error when the pool is truncated, and
+            // different tasks get independent errors.
+            return jitter(t.getNameLower(), qLower, this.noiseSeed, 11, 12, s, this.noisePct)
         }
         return s
     }

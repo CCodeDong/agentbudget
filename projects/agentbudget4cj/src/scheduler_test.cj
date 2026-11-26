@@ -370,3 +370,186 @@ public func testEmptyPoolDoesNotCrash() {
     @Expect(BudgetScheduler(-50).plan("anything", 0.5, empty, net, pressedLedger()).kUsed >= 0, true)
     @Expect(BudgetScheduler(3).plan("anything", 0.5, empty, net, pressedLedger()).toolTokens, 0)
 }
+
+// ---------------------------------------------------------------------------
+// Error-injection primitives (noise.cj) and their wiring.
+//
+// The error-propagation study relies on these being deterministic, zero-mean
+// and identity at pct=0. If any of those slip, every measured flip rate is an
+// artefact of the perturbator rather than a property of the scheduler.
+// ---------------------------------------------------------------------------
+
+@Test
+public func testNoiseZeroPercentIsIdentity() {
+    @Expect(jitterFromDraws(3, 0, 123456, 654321), 3)
+    @Expect(jitterFromDraws(7, -10, 1, 2), 7)
+    @Expect(jitterFromDraws(0, 50, 1, 2), 0)
+}
+
+@Test
+public func testNoiseIsDeterministicAndSeedSensitive() {
+    let a = noiseDraw("file.search", "search files", 7, 11)
+    let b = noiseDraw("file.search", "search files", 7, 11)
+    let c = noiseDraw("file.search", "search files", 8, 11)
+    @Expect(a, b)
+    @Expect(a == c, false)
+}
+
+@Test
+public func testNoiseBoundsOnSmallScores() {
+    // A plain rounded product would leave a 3 unchanged at +/-10%; stochastic
+    // rounding must move it, but never outside the [0.9x, 1.1x] envelope.
+    var i: Int64 = 0
+    while (i < 200) {
+        let a = noiseDraw("t", "q", i, 11)
+        let b = noiseDraw("t", "q", i, 12)
+        let v = jitterFromDraws(3, 10, a, b)
+        @Expect(v >= 2, true)
+        @Expect(v <= 4, true)
+        i += 1
+    }
+}
+
+@Test
+public func testNoisePreservesExpectation() {
+    var sum: Int64 = 0
+    let n: Int64 = 1000
+    var i: Int64 = 0
+    while (i < n) {
+        let a = noiseDraw("tool", "query", i, 11)
+        let b = noiseDraw("tool", "query", i, 12)
+        sum += jitterFromDraws(100, 25, a, b)
+        i += 1
+    }
+    let mean = Float64(sum) / Float64(n)
+    @Expect(mean > 98.0, true)
+    @Expect(mean < 102.0, true)
+}
+
+@Test
+public func testPoolNoiseDisabledByDefaultAndZeroIsIdentity() {
+    let pool = samplePool()
+    let base = pool.scoreAll("search the web for news")
+    pool.setNoise(0, 42)
+    let zero = pool.scoreAll("search the web for news")
+    var same = base.size == zero.size
+    var i: Int64 = 0
+    while (i < base.size) {
+        if (base[i] != zero[i]) {
+            same = false
+        }
+        i += 1
+    }
+    @Expect(same, true)
+}
+
+@Test
+public func testPoolNoiseMovesScoresButKeepsZero() {
+    let q = "search the web for news"
+    let cleanScores = samplePool().scoreAll(q)
+    let noisyPool = samplePool()
+    noisyPool.setNoise(50, 7)
+    let noisy = noisyPool.scoreAll(q)
+    var changed = false
+    var zerosKept = true
+    var i: Int64 = 0
+    while (i < cleanScores.size) {
+        if (cleanScores[i] != noisy[i]) {
+            changed = true
+        }
+        if (cleanScores[i] == 0 && noisy[i] != 0) {
+            zerosKept = false
+        }
+        i += 1
+    }
+    @Expect(changed, true)
+    @Expect(zerosKept, true)
+}
+
+@Test
+public func testSelectTopKMatchesTheSameNoisyScores() {
+    // scoreAll (which drives k) and selectTopK (which decides what the model
+    // can call) must see one noise field. Recompute the expected top-k from the
+    // reported scores and compare names.
+    let pool = samplePool()
+    pool.setNoise(50, 3)
+    let q = "search the web and notify a contact"
+    let k: Int64 = 3
+    let scores = pool.scoreAll(q)
+    let all = pool.all()
+    let used = ArrayList<Bool>()
+    var i: Int64 = 0
+    while (i < scores.size) {
+        used.add(false)
+        i += 1
+    }
+    let expected = ArrayList<String>()
+    var taken: Int64 = 0
+    while (taken < k) {
+        var best: Int64 = -1
+        var bestScore: Int64 = -1
+        var j: Int64 = 0
+        while (j < scores.size) {
+            if (!used[j] && scores[j] > bestScore) {
+                bestScore = scores[j]
+                best = j
+            }
+            j += 1
+        }
+        used[best] = true
+        expected.add(all[best].name)
+        taken += 1
+    }
+    let picked = pool.selectTopK(q, k)
+    @Expect(picked.size, k)
+    var same = true
+    var p: Int64 = 0
+    while (p < picked.size) {
+        if (picked[p].name != expected[p]) {
+            same = false
+        }
+        p += 1
+    }
+    @Expect(same, true)
+}
+
+@Test
+public func testTokenNoiseZeroMatchesBaseline() {
+    let pool = samplePool()
+    let net = NetState(NetTier.Wifi, 20, false, true)
+    let l1 = Ledger(Budget(1200, 60000, 10, 50000))
+    let l2 = Ledger(Budget(1200, 60000, 10, 50000))
+    let a = BudgetScheduler(-50).plan("search files", 0.2, pool, net, l1)
+    let s = BudgetScheduler(-50)
+    s.setTokenNoise(0, 99)
+    let b = s.plan("search files", 0.2, pool, net, l2)
+    @Expect(a.toolReason, b.toolReason)
+    @Expect(a.kUsed, b.kUsed)
+    @Expect(a.toolTokens, b.toolTokens)
+}
+
+@Test
+public func testTokenNoiseCanFlipTheEagerGate() {
+    // Five sample schemas cost roughly 1.1k tokens, so a 1.2k cap sits near the
+    // gate `3*estimate <= tokensLeft`. At pct=0 the gate must open; a +100%
+    // estimate must be able to push it shut for at least one seed.
+    var sawEager = false
+    var sawStaged = false
+    var seed: Int64 = 0
+    while (seed < 20) {
+        let pool = samplePool()
+        let net = NetState(NetTier.Wifi, 20, false, true)
+        let l = Ledger(Budget(1200, 60000, 10, 50000))
+        let s = BudgetScheduler(-50)
+        s.setTokenNoise(100, seed)
+        let p = s.plan("search files", 0.2, pool, net, l)
+        if (p.kUsed == 0) {
+            sawEager = true
+        } else {
+            sawStaged = true
+        }
+        seed += 1
+    }
+    @Expect(sawEager, true)
+    @Expect(sawStaged, true)
+}

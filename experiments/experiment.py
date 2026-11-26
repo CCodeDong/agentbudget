@@ -202,7 +202,7 @@ class DecisionEngine:
                 f"-Project agentbudget4cj bin"
             )
 
-    def plan_batch(self, requests):
+    def plan_batch(self, requests, pre_verbs=None):
         """Drive the CLI over file redirection (pipes are unavailable).
 
         The scratch files live inside the session workspace rather than the
@@ -212,10 +212,17 @@ class DecisionEngine:
         Each batch is a FRESH process, so the pool limit has to be re-sent as the
         first line of every batch -- the `pool` verb is stateful but the process
         is not persistent. Its acknowledgement line is filtered back out.
+
+        `pre_verbs` are stateful CLI verbs sent after the pool line and before
+        the requests (e.g. `noise|<pct>|<seed>` for the error-propagation
+        study). They must come after `pool|n` because that verb rebuilds the
+        pool and would discard settings applied before it.
         """
         lines = []
         if self.pool_limit > 0:
             lines.append(f"pool|{self.pool_limit}")
+        for v in (pre_verbs or []):
+            lines.append(v)
         for r in requests:
             lines.append(
                 f'{r["difficulty"]} {r["tier"]} {r["rtt_ms"]} {int(r["metered"])} '
@@ -232,8 +239,10 @@ class DecisionEngine:
         cmd = f'cmd /c ""{self.exe}" < "{inp}" > "{outp}" 2>&1"'
         subprocess.run(cmd, shell=True, check=False)
         raw = outp.read_text(encoding="utf-8", errors="replace").splitlines()
-        if self.pool_limit > 0:
-            raw = [ln for ln in raw if not ln.startswith("ok\tpool=")]
+        # Every stateful verb acknowledges with an `ok\t...` line. Plan
+        # decisions never start with `ok`, so filtering by that prefix drops
+        # pool/noise/tnoise acknowledgements without touching results.
+        raw = [ln for ln in raw if not ln.startswith("ok\t")]
 
         out = []
         for line in raw:
@@ -287,6 +296,40 @@ class DecisionEngine:
             out.append((parts[0], int(parts[1]) if parts[1].isdigit() else 0))
         if len(out) != len(pairs):
             raise RuntimeError(f"codec returned {len(out)} lines for {len(pairs)} messages")
+        return out
+
+    def codec2_batch(self, pairs):
+        """Render messages under a required-argument contract.
+
+        pairs: (form, budget, from, to, intent, required, payload), where
+        `form` may be `auto` and `required` is a list of parameter names that
+        must still be readable after truncation.
+
+        Returns [(rendered, token_cost, actual_form)]. The third field is the
+        form the artifact actually chose; `auto` never comes back verbatim.
+        """
+        lines = []
+        for form, budget, frm, to, intent, required, payload in pairs:
+            reqcsv = ",".join(required) if required else "-"
+            lines.append(f"codec2|{form}|{budget}|{frm}|{to}|{intent}|{reqcsv}|{payload}")
+        scratch = HERE / "_tmp"
+        scratch.mkdir(parents=True, exist_ok=True)
+        inp = scratch / "codec2_in.txt"
+        outp = scratch / "codec2_out.txt"
+        inp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        if outp.exists():
+            outp.unlink()
+        cmd = f'cmd /c ""{self.exe}" < "{inp}" > "{outp}" 2>&1"'
+        subprocess.run(cmd, shell=True, check=False)
+        raw = outp.read_text(encoding="utf-8", errors="replace").splitlines()
+        out = []
+        for line in raw:
+            parts = line.split("\t")
+            if len(parts) < 3:
+                raise RuntimeError(f"codec2 bad response: {line[:160]}")
+            out.append((parts[0], int(parts[1]) if parts[1].isdigit() else 0, parts[2]))
+        if len(out) != len(pairs):
+            raise RuntimeError(f"codec2 returned {len(out)} lines for {len(pairs)} messages")
         return out
 
 
@@ -418,10 +461,12 @@ def run_once(task, mode, engine, dec, urls, model, net, budget):
 # than as an invisible cost.
 # ---------------------------------------------------------------------------
 
-def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40):
+def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
+                  msg_mode="legacy"):
     planner_sys = build_system_prompt(dec["selected"], mode) + "\nROLE: planner"
     url = urls["cloud"] if dec["route"] == "cloud" else urls["edge"]
     form = dec["msg_form"]
+    required = list(task["required_args"])
 
     tok = 0
     lat = 0.0
@@ -431,7 +476,8 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40):
                                      {"role": "user", "content": task["utterance"]}])
     except Exception as exc:
         return {"task_id": task["id"], "mode": mode, "net": net["name"], "msg_form": form,
-                "summary_budget": summary_budget,
+                "summary_budget": summary_budget, "msg_mode": msg_mode,
+                "required_args": ",".join(required),
                 "success": False, "detail": f"planner call failed: {exc}", "prompt_tokens": 0}
     lat += (time.perf_counter() - t0) * 1000
     tok += (r1.get("usage") or {}).get("prompt_tokens", 0)
@@ -440,8 +486,20 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40):
     tool = calls[0]["function"]["name"] if calls else ""
     args_json = (calls[0]["function"].get("arguments") if calls else "") or "{}"
 
-    msg1, c1 = engine.codec_batch(
-        [(form, summary_budget, "planner", "executor", "instruction", args_json)])[0]
+    # The message representation is decided twice -- once as the scheduler's
+    # budget-utilisation hint (`form`), and once here on the real payload. The
+    # `auto` arm ignores the hint and lets the codec compare actual costs; the
+    # `guaranteed` arm keeps the hint but enforces the required-argument
+    # contract. Legacy reproduces the historical behaviour byte for byte.
+    if msg_mode == "legacy":
+        msg1, c1 = engine.codec_batch(
+            [(form, summary_budget, "planner", "executor", "instruction", args_json)])[0]
+        form1 = form
+    else:
+        asked = form if msg_mode == "guaranteed" else "auto"
+        msg1, c1, form1 = engine.codec2_batch(
+            [(asked, summary_budget, "planner", "executor", "instruction",
+              required, args_json)])[0]
 
     t0 = time.perf_counter()
     r2 = call_model(urls["edge"], model, [{"role": "system", "content": "ROLE: executor"},
@@ -450,8 +508,15 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40):
     tok += (r2.get("usage") or {}).get("prompt_tokens", 0)
     exec_out = (r2.get("choices") or [{}])[0].get("message", {}).get("content") or ""
 
-    msg2, c2 = engine.codec_batch(
-        [(form, summary_budget, "executor", "verifier", "result", exec_out)])[0]
+    if msg_mode == "legacy":
+        msg2, c2 = engine.codec_batch(
+            [(form, summary_budget, "executor", "verifier", "result", exec_out)])[0]
+        form2 = form
+    else:
+        asked = form if msg_mode == "guaranteed" else "auto"
+        msg2, c2, form2 = engine.codec2_batch(
+            [(asked, summary_budget, "executor", "verifier", "result",
+              required, exec_out)])[0]
 
     verifier_sys = "ROLE: verifier\nREQUIRED_ARGS: " + ", ".join(task["required_args"])
     t0 = time.perf_counter()
@@ -470,6 +535,9 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40):
         "tool_strategy": dec["tool_strategy"], "selected_tools": "|".join(dec["selected"]),
         "gold_in_selected": task["gold_tool"] in dec["selected"],
         "tool_correct": tool_ok, "codec_tokens": c1 + c2, "prompt_tokens": tok,
+        "msg_mode": msg_mode, "required_args": ",".join(required),
+        "codec_form": form1, "codec_form2": form2,
+        "codec_tokens1": c1, "codec_tokens2": c2,
         "latency_ms": round(lat, 2), "cloud_calls": 1 if dec["route"] == "cloud" else 0,
         "success": bool(tool_ok and verified), "detail": verdict.strip()[:100],
         "engine_reason": dec["reason"], "error": "",
@@ -540,6 +608,12 @@ def main():
     ap.add_argument("--multiturn", action="store_true",
                     help="run the planner->executor->verifier loop so the message "
                          "representation decision becomes observable")
+    # Which rendering contract the two inter-agent hops use. `legacy` is the
+    # historical behaviour (summary truncates and may lose required names);
+    # `guaranteed` keeps the scheduler's form but re-attaches required names;
+    # `auto` lets the codec pick the cheapest form on the real payload.
+    ap.add_argument("--msg-mode", default="legacy",
+                    help="legacy|guaranteed|auto (comma-separated; needs --multiturn)")
     # The character budget of the truncating `summary` form. Sweeping it turns
     # "summary is dominated" from a single observation into a regularity: the
     # claim is only interesting if it holds at every budget, not at one value.
@@ -559,6 +633,12 @@ def main():
     utils = [float(u) for u in args.utils.split(",") if u.strip()]
     ks = [int(k) for k in args.ks.split(",") if k.strip()]
     budgets = [int(b) for b in args.summary_budgets.split(",") if b.strip()]
+    msg_modes = [m.strip() for m in args.msg_mode.split(",") if m.strip()]
+    bad_modes = [m for m in msg_modes if m not in ("legacy", "guaranteed", "auto")]
+    if bad_modes:
+        ap.error(f"unknown --msg-mode {bad_modes}; choose legacy|guaranteed|auto")
+    if any(m != "legacy" for m in msg_modes) and not args.multiturn:
+        ap.error("--msg-mode guaranteed/auto only applies with --multiturn")
     tasks = TASKS[: args.limit] if args.limit else TASKS
 
     records = []
@@ -580,23 +660,28 @@ def main():
                         } for t in tasks]
 
                         decisions = engine.plan_batch(requests)
-                        for task, dec in zip(tasks, decisions):
-                            if "error" in dec:
-                                records.append({"task_id": task["id"], "mode": mode, "net": net["name"],
-                                                "budget_util": util, "top_k": top_k,
-                                                "summary_budget": sb,
-                                                "error": dec["error"], "success": False})
-                                continue
-                            if args.multiturn:
-                                rec = run_multiturn(task, mode, engine, dec, urls, args.model, net, sb)
-                            else:
-                                rec = run_once(task, mode, engine, dec, urls, args.model, net, budget)
-                            rec["budget_util"] = util
-                            rec["top_k"] = top_k
-                            rec["summary_budget"] = sb
-                            records.append(rec)
-                        print(f"[harness] {mode:>6} / {net['name']:<11} / util={util:<4} / "
-                              f"k={top_k:<2} / sumBudget={sb:<4} {len(tasks):>3} runs", flush=True)
+                        for mm in msg_modes:
+                            for task, dec in zip(tasks, decisions):
+                                if "error" in dec:
+                                    records.append({"task_id": task["id"], "mode": mode,
+                                                    "net": net["name"],
+                                                    "budget_util": util, "top_k": top_k,
+                                                    "summary_budget": sb, "msg_mode": mm,
+                                                    "error": dec["error"], "success": False})
+                                    continue
+                                if args.multiturn:
+                                    rec = run_multiturn(task, mode, engine, dec, urls,
+                                                        args.model, net, sb, mm)
+                                else:
+                                    rec = run_once(task, mode, engine, dec, urls,
+                                                   args.model, net, budget)
+                                rec["budget_util"] = util
+                                rec["top_k"] = top_k
+                                rec["summary_budget"] = sb
+                                records.append(rec)
+                            print(f"[harness] {mode:>6} / {net['name']:<11} / util={util:<4} / "
+                                  f"k={top_k:<2} / sumBudget={sb:<4} / {mm:<10} "
+                                  f"{len(tasks):>3} runs", flush=True)
 
     # ---- persist raw records ----
     csv_path = outdir / "runs.csv"
@@ -611,13 +696,14 @@ def main():
     summary = {}
     for r in records:
         key = (r.get("mode"), r.get("net"), r.get("budget_util"), r.get("top_k"),
-               r.get("summary_budget"))
+               r.get("summary_budget"), r.get("msg_mode"))
         summary.setdefault(key, []).append(r)
 
     rows = []
-    for (mode, net, util, k, sb), rs in sorted(
+    for (mode, net, util, k, sb, mm), rs in sorted(
             summary.items(),
-            key=lambda kv: (kv[0][0], kv[0][1], kv[0][2] or 0, kv[0][3] or 0, kv[0][4] or 0)):
+            key=lambda kv: (kv[0][0], kv[0][1], kv[0][2] or 0, kv[0][3] or 0,
+                            kv[0][4] or 0, kv[0][5] or "")):
         n = len(rs)
         succ = sum(1 for r in rs if r.get("success"))
         ptoks = [r.get("prompt_tokens", 0) for r in rs]
@@ -631,9 +717,14 @@ def main():
         forms = {}
         for r in rs:
             forms[r.get("msg_form")] = forms.get(r.get("msg_form"), 0) + 1
+        codec_forms = {}
+        for r in rs:
+            if r.get("codec_form"):
+                codec_forms[r.get("codec_form")] = codec_forms.get(r.get("codec_form"), 0) + 1
+        ctoks = [r.get("codec_tokens") for r in rs if r.get("codec_tokens") is not None]
         rows.append({
             "mode": mode, "net": net, "budget_util": util, "top_k": k,
-            "summary_budget": sb, "runs": n,
+            "summary_budget": sb, "msg_mode": mm, "runs": n,
             "success_rate": round(succ / n, 4) if n else 0.0,
             "mean_prompt_tokens": round(statistics.mean(ptoks), 1) if ptoks else 0.0,
             "mean_latency_ms": round(statistics.mean(lat), 2) if lat else 0.0,
@@ -643,6 +734,8 @@ def main():
             "routes": json.dumps(routes, ensure_ascii=False),
             "strategies": json.dumps(strategies, ensure_ascii=False),
             "forms": json.dumps(forms, ensure_ascii=False),
+            "codec_forms": json.dumps(codec_forms, ensure_ascii=False),
+            "mean_codec_tokens": round(statistics.mean(ctoks), 1) if ctoks else 0.0,
         })
 
     sum_path = outdir / "summary.csv"
@@ -657,13 +750,14 @@ def main():
 
     # ---- print ----
     print()
-    hdr = (f"{'mode':<7} {'net':<12} {'util':>5} {'k':>3} {'sb':>4} {'runs':>5} {'succ':>7} {'prompt_tok':>11} "
+    hdr = (f"{'mode':<7} {'net':<12} {'util':>5} {'k':>3} {'sb':>4} {'msg':<10} {'runs':>5} "
+           f"{'succ':>7} {'prompt_tok':>11} "
            f"{'lat_ms':>9} {'cloud':>6} {'gold_ret':>9}  routes / strategies / forms")
     print(hdr)
     print("-" * len(hdr))
     for r in rows:
         print(f"{r['mode']:<7} {r['net']:<12} {r['budget_util']:>5} {r['top_k']:>3} "
-              f"{r['summary_budget']:>4} {r['runs']:>5} "
+              f"{r['summary_budget']:>4} {str(r['msg_mode'] or ''):<10} {r['runs']:>5} "
               f"{r['success_rate']:>7.3f} {r['mean_prompt_tokens']:>11.1f} "
               f"{r['mean_latency_ms']:>9.2f} {r['cloud_calls']:>6} "
               f"{r['gold_retrieved_rate']:>9.3f}  {r['routes']} {r['strategies']} {r['forms']}")
