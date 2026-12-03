@@ -469,6 +469,7 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
     required = list(task["required_args"])
 
     tok = 0
+    ctok = 0
     lat = 0.0
     t0 = time.perf_counter()
     try:
@@ -478,9 +479,11 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
         return {"task_id": task["id"], "mode": mode, "net": net["name"], "msg_form": form,
                 "summary_budget": summary_budget, "msg_mode": msg_mode,
                 "required_args": ",".join(required),
-                "success": False, "detail": f"planner call failed: {exc}", "prompt_tokens": 0}
+                "success": False, "detail": f"planner call failed: {exc}",
+                "prompt_tokens": 0, "completion_tokens": 0}
     lat += (time.perf_counter() - t0) * 1000
     tok += (r1.get("usage") or {}).get("prompt_tokens", 0)
+    ctok += (r1.get("usage") or {}).get("completion_tokens", 0)
 
     calls = (r1.get("choices") or [{}])[0].get("message", {}).get("tool_calls") or []
     tool = calls[0]["function"]["name"] if calls else ""
@@ -506,6 +509,7 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
                                           {"role": "user", "content": msg1}])
     lat += (time.perf_counter() - t0) * 1000
     tok += (r2.get("usage") or {}).get("prompt_tokens", 0)
+    ctok += (r2.get("usage") or {}).get("completion_tokens", 0)
     exec_out = (r2.get("choices") or [{}])[0].get("message", {}).get("content") or ""
 
     if msg_mode == "legacy":
@@ -524,6 +528,7 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
                                           {"role": "user", "content": msg2}])
     lat += (time.perf_counter() - t0) * 1000
     tok += (r3.get("usage") or {}).get("prompt_tokens", 0)
+    ctok += (r3.get("usage") or {}).get("completion_tokens", 0)
     verdict = (r3.get("choices") or [{}])[0].get("message", {}).get("content") or ""
 
     tool_ok = tool == task["gold_tool"]
@@ -535,6 +540,7 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
         "tool_strategy": dec["tool_strategy"], "selected_tools": "|".join(dec["selected"]),
         "gold_in_selected": task["gold_tool"] in dec["selected"],
         "tool_correct": tool_ok, "codec_tokens": c1 + c2, "prompt_tokens": tok,
+        "completion_tokens": ctok,
         "msg_mode": msg_mode, "required_args": ",".join(required),
         "codec_form": form1, "codec_form2": form2,
         "codec_tokens1": c1, "codec_tokens2": c2,

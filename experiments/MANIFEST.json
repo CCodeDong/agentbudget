@@ -180,6 +180,33 @@
       "runs_csv_sha256_16": "246d4fa71dc81298"
     },
     {
+      "out": "results_session",
+      "why": "§8 (docs/17) — session-level budget carry-over, single-step: reset vs carry across caps 8k/16k/64k and k=-50/0. Its own driver. `runs` counts the carry sessions; the reset baseline adds 420 model runs that share no summary key.",
+      "args": [
+        "--presets",
+        "main,start,sanity,eager"
+      ],
+      "script": "session_experiment.py",
+      "historical": false,
+      "runs": 1620,
+      "runs_csv_sha256_16": "28d5b2677353f9f5"
+    },
+    {
+      "out": "results_session_mt",
+      "why": "§8 (docs/17) — the same carry-over contrast under the three-agent loop with the cost-aware codec (msg-mode auto). `runs` counts the carry sessions; the reset baseline adds 120 model cycles.",
+      "args": [
+        "--presets",
+        "mt",
+        "--multiturn",
+        "--msg-mode",
+        "auto"
+      ],
+      "script": "session_experiment.py",
+      "historical": false,
+      "runs": 360,
+      "runs_csv_sha256_16": "047c24437e433b5a"
+    },
+    {
       "out": "results_msgmode",
       "why": "§7 (docs/16) — util=0.45 message-form recovery: legacy / guaranteed / auto renderings of the same 30 tasks.",
       "args": [
@@ -232,6 +259,9 @@
       "label": "noise-propagation figure"
     },
     {
+      "label": "session carry-over figure"
+    },
+    {
       "label": "token estimator audit"
     },
     {
@@ -249,7 +279,12 @@
       "path": "experiments\\results_noise\\fig10_noise_propagation.svg",
       "name": "fig10_noise_propagation.svg",
       "sha256_16": "22406452600f2e24"
+    },
+    {
+      "path": "experiments\\results_session\\fig11_session_carryover.svg",
+      "name": "fig11_session_carryover.svg",
+      "sha256_16": "35e20d7f16215e18"
     }
   ],
-  "total_runs": 150990
+  "total_runs": 152970
 }

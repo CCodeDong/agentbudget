@@ -72,6 +72,11 @@ PRESETS = {
     "eager": {"modes": ["eager"], "nets": ["wifi"],
               "caps": [8000, 16000], "starts": [0.25],
               "ks": [-50], "orders": 3},
+    # Phase 2: the same contrast under the three-agent loop, with the
+    # cost-aware/guaranteed codec (`--msg-mode auto`).
+    "mt": {"modes": ["budget"], "nets": ["wifi"],
+           "caps": [8000, 16000], "starts": [0.25],
+           "ks": [-50, 0], "orders": 3},
 }
 
 RUN_FIELDS = [
@@ -82,7 +87,8 @@ RUN_FIELDS = [
     "cloud_left_before", "cloud_used_before",
     "route", "msg_form", "tool_strategy", "k_used", "selected_tools",
     "gold_in_selected", "engine_tool_tokens", "engine_reason",
-    "prompt_tokens", "completion_tokens", "charged_tokens",
+    "prompt_tokens", "completion_tokens", "charged_tokens", "codec_tokens",
+    "codec_form", "codec_form2",
     "latency_ms", "cloud_call",
     "cloud_left_after", "spent_after", "util_after",
     "cum_successes", "cum_success_rate", "cum_charged",
@@ -141,7 +147,7 @@ def util_of(spent, cap):
     return max(0.0, min(1.0, spent / cap))
 
 
-def failure_kind(rec, dec, task):
+def failure_kind(rec, dec, task, multiturn):
     if rec.get("error"):
         return "request_error"
     if rec.get("success"):
@@ -150,13 +156,19 @@ def failure_kind(rec, dec, task):
         return "retrieval"
     if not rec.get("tool_correct", True):
         return "tool"
-    return "args"
+    # Right tool, right selection, still failed verification: in the multi-turn
+    # loop that is a representation loss; single-step it is missing arguments.
+    return "codec" if multiturn else "args"
 
 
 def run_step(task, cfg, engine, dec, urls, model, net, state, arm, session_id,
-             order, step, cloud_cap, cum):
+             order, step, cloud_cap, cum, multiturn, msg_mode, summary_budget):
     """Run one task under the current ledger state and return (row, charge)."""
-    rec = ex.run_once(task, cfg["mode"], engine, dec, urls, model, net, None)
+    if multiturn:
+        rec = ex.run_multiturn(task, cfg["mode"], engine, dec, urls, model, net,
+                               summary_budget, msg_mode)
+    else:
+        rec = ex.run_once(task, cfg["mode"], engine, dec, urls, model, net, None)
     prompt = int(rec.get("prompt_tokens") or 0)
     completion = int(rec.get("completion_tokens") or 0)
     charged = prompt + completion
@@ -185,7 +197,9 @@ def run_step(task, cfg, engine, dec, urls, model, net, state, arm, session_id,
         "gold_in_selected": int(task["gold_tool"] in dec["selected"]),
         "engine_tool_tokens": dec["tool_tokens"], "engine_reason": dec["reason"],
         "prompt_tokens": prompt, "completion_tokens": completion,
-        "charged_tokens": charged, "latency_ms": rec.get("latency_ms", 0),
+        "charged_tokens": charged, "codec_tokens": rec.get("codec_tokens", ""),
+        "codec_form": rec.get("codec_form", ""), "codec_form2": rec.get("codec_form2", ""),
+        "latency_ms": rec.get("latency_ms", 0),
         "cloud_call": cloud_call,
         "cloud_left_after": max(0, cloud_cap - cloud_after),
         "spent_after": spent_after, "util_after": round(util_of(spent_after, cfg["cap"]), 6),
@@ -194,7 +208,7 @@ def run_step(task, cfg, engine, dec, urls, model, net, state, arm, session_id,
         "cum_charged": cum["charged"],
         "success": bool(rec.get("success")),
         "tool_correct": bool(rec.get("tool_correct", True)),
-        "failure_kind": failure_kind(rec, dec, task),
+        "failure_kind": failure_kind(rec, dec, task, multiturn),
         "detail": (rec.get("detail") or "")[:100], "error": rec.get("error", "") or "",
     }
     return row, charged, cloud_call
@@ -204,7 +218,8 @@ def run_step(task, cfg, engine, dec, urls, model, net, state, arm, session_id,
 # Running the arms
 # ---------------------------------------------------------------------------
 
-def run_reset(cfg, tasks, engine, urls, model, cloud_cap, net):
+def run_reset(cfg, tasks, engine, urls, model, cloud_cap, net,
+              multiturn, msg_mode, summary_budget):
     """Each task gets a fresh ledger at cap x start_util."""
     requests = []
     for t in tasks:
@@ -216,12 +231,14 @@ def run_reset(cfg, tasks, engine, urls, model, cloud_cap, net):
     for i, (t, dec) in enumerate(zip(tasks, decisions), 1):
         state = {"spent": int(cfg["cap"] * cfg["start_util"]), "cloud_used": 0, "net": net}
         row, _, _ = run_step(t, cfg, engine, dec, urls, model, net, state, "reset",
-                             f"reset|{cfg['id']}", "-", i, cloud_cap, cum)
+                             f"reset|{cfg['id']}", "-", i, cloud_cap, cum,
+                             multiturn, msg_mode, summary_budget)
         rows.append(row)
     return rows
 
 
-def run_carry(cfg, tasks, orders, engine, urls, model, cloud_cap, net):
+def run_carry(cfg, tasks, orders, engine, urls, model, cloud_cap, net,
+              multiturn, msg_mode, summary_budget):
     """All orders advance in lockstep so one process call serves every order."""
     states = {o["name"]: {"spent": int(cfg["cap"] * cfg["start_util"]),
                           "cloud_used": 0, "net": net} for o in orders}
@@ -239,7 +256,8 @@ def run_carry(cfg, tasks, orders, engine, urls, model, cloud_cap, net):
             state = states[oname]
             row, charged, cloud_call = run_step(
                 t, cfg, engine, dec, urls, model, net, state, "carry",
-                f"carry|{cfg['id']}|{oname}", oname, step, cloud_cap, cums[oname])
+                f"carry|{cfg['id']}|{oname}", oname, step, cloud_cap, cums[oname],
+                multiturn, msg_mode, summary_budget)
             rows.append(row)
             state["spent"] += charged
             state["cloud_used"] += cloud_call
@@ -310,6 +328,7 @@ def config_summary(sessions):
         out.append({
             "mode": key[0], "net": key[1], "token_cap": key[2],
             "start_util": key[3], "top_k": key[4], "orders": len(ss),
+            "runs": sum(s["runs"] for s in ss),
             "success_rate": round(sum(s["success_rate"] for s in ss) / len(ss), 4),
             "tail10_success_rate": round(sum(s["tail10_success_rate"] for s in ss) / len(ss), 4),
             "depletion_rate": round(len(deps) / len(ss), 4),
@@ -628,6 +647,11 @@ def main():
     ap.add_argument("--cloud-cap", type=int, default=10)
     ap.add_argument("--limit", type=int, default=0, help="cap tasks per session (0 = all)")
     ap.add_argument("--orders", type=int, default=0, help="override order count")
+    ap.add_argument("--multiturn", action="store_true",
+                    help="run the planner->executor->verifier loop per step")
+    ap.add_argument("--msg-mode", default="auto",
+                    help="legacy|guaranteed|auto (multi-turn only)")
+    ap.add_argument("--summary-budget", type=int, default=40)
     ap.add_argument("--out", default=str(HERE / "results_session"))
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-self-check", action="store_true")
@@ -642,6 +666,8 @@ def main():
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
     if any(a not in ("reset", "carry") for a in arms):
         ap.error("--arms takes reset,carry")
+    if args.msg_mode not in ("legacy", "guaranteed", "auto"):
+        ap.error("--msg-mode takes legacy|guaranteed|auto")
     tasks = ex.TASKS[:args.limit] if args.limit > 0 else list(ex.TASKS)
     configs = build_configs(presets)
 
@@ -654,7 +680,7 @@ def main():
             n_runs += len(tasks) * orders
     if args.dry_run:
         print(f"presets={presets} arms={arms} tasks={len(tasks)} configs={len(configs)}")
-        print(f"planned single-step runs: {n_runs}")
+        print(f"planned task runs: {n_runs}")
         for c in configs:
             print(f"  {c['id']}  orders={args.orders or c['orders']}")
         return 0
@@ -679,10 +705,13 @@ def main():
             net = net_dict(c["net"])
             print(f"[session] {c['id']} orders={len(o)}", flush=True)
             if "reset" in arms:
-                rows += run_reset(c, tasks, engine, urls, args.model, args.cloud_cap, net)
+                rows += run_reset(c, tasks, engine, urls, args.model, args.cloud_cap,
+                                  net, args.multiturn, args.msg_mode,
+                                  args.summary_budget)
             if "carry" in arms:
                 rows += run_carry(c, tasks, o, engine, urls, args.model,
-                                  args.cloud_cap, net)
+                                  args.cloud_cap, net, args.multiturn,
+                                  args.msg_mode, args.summary_budget)
 
     problems = []
     if not args.no_self_check:

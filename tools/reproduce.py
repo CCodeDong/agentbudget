@@ -174,6 +174,32 @@ SUITES = [
         "runs": 146940,
     },
     {
+        "out": "results_session",
+        "why": "§8 (docs/17) — session-level budget carry-over, single-step: "
+               "reset vs carry across caps 8k/16k/64k and k=-50/0. Its own driver. "
+               "`runs` counts the carry sessions; the reset baseline adds "
+               "420 model runs that share no summary key.",
+        "script": "session_experiment.py",
+        "args": ["--presets", "main,start,sanity,eager"],
+        "expect": {"mode": ["budget", "eager"], "net": ["wifi_lan"],
+                   "token_cap": [8000, 16000, 64000],
+                   "start_util": [0.0, 0.25, 0.55, 0.85],
+                   "top_k": [-50, 0]},
+        "runs": 1620,
+    },
+    {
+        "out": "results_session_mt",
+        "why": "§8 (docs/17) — the same carry-over contrast under the three-agent "
+               "loop with the cost-aware codec (msg-mode auto). `runs` counts the "
+               "carry sessions; the reset baseline adds 120 model cycles.",
+        "script": "session_experiment.py",
+        "args": ["--presets", "mt", "--multiturn", "--msg-mode", "auto"],
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "token_cap": [8000, 16000], "start_util": [0.25],
+                   "top_k": [-50, 0]},
+        "runs": 360,
+    },
+    {
         "out": "results_msgmode",
         "why": "§7 (docs/16) — util=0.45 message-form recovery: legacy / "
                "guaranteed / auto renderings of the same 30 tasks.",
@@ -215,6 +241,7 @@ DERIVED = [
     ("codec chain analysis (no model)", [sys.executable, str(EXP / "codec_cost_curve.py")]),
     ("codec guarantee scan (no model)", [sys.executable, str(EXP / "codec_guarantee_scan.py")]),
     ("noise-propagation figure", [sys.executable, str(ROOT / "tools" / "make_noise_figure_svg.py")]),
+    ("session carry-over figure", [sys.executable, str(ROOT / "tools" / "make_session_figure_svg.py")]),
     ("token estimator audit", [sys.executable, str(EXP / "token_estimator_audit.py")]),
     ("figures", [sys.executable, str(ROOT / "tools" / "make_figures.py")]),
     ("paper cross-reference check", [sys.executable, str(ROOT / "tools" / "check_paper.py")]),
@@ -233,7 +260,7 @@ def grid_of(out_dir: Path):
     grid = {}
     for r in rows:
         for k in ("mode", "net", "budget_util", "top_k", "summary_budget",
-                  "signal", "pct", "msg_mode"):
+                  "signal", "pct", "msg_mode", "token_cap", "start_util"):
             if k in r:
                 grid.setdefault(k, set()).add(r[k])
     grid = {k: sorted(v) for k, v in grid.items()}
@@ -408,7 +435,8 @@ def write_manifest():
     # Figures live next to their data when the paper tree is not checked out;
     # record both so the manifest still inventories what the suite produced.
     paths = sorted((ROOT / "paper" / "figures").glob("*.png")) + \
-        sorted((EXP / "results_noise").glob("*.svg"))
+        sorted((EXP / "results_noise").glob("*.svg")) + \
+        sorted((EXP / "results_session").glob("*.svg"))
     man["figures"] = [{"path": str(p.relative_to(ROOT)), "name": p.name,
                        "sha256_16": sha256(p)} for p in paths]
     man["total_runs"] = sum(s["runs"] for s in man["suites"])
