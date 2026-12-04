@@ -149,7 +149,7 @@ func defaultPool(): ToolPool {
     return pool
 }
 
-func planLine(line: String, pool: ToolPool): String {
+func planLine(line: String, pool: ToolPool, tokenNoisePct: Int64, tokenNoiseSeed: Int64): String {
     // Normalise every whitespace form we might receive, including the CR that a
     // Windows pipeline appends. `trimAscii` alone does not remove CR.
     let flat = line.replace("\r", " ").replace("\n", " ").replace("\t", " ")
@@ -219,7 +219,9 @@ func planLine(line: String, pool: ToolPool): String {
     let ledger = Ledger(Budget(tokenCap, 60000, cloudLeft, 50000))
     ledger.charge(tokensSpent, 0, 0, 0)
 
-    var s: Scheduler = BudgetScheduler(topK)
+    let budgetScheduler = BudgetScheduler(topK)
+    budgetScheduler.setTokenNoise(tokenNoisePct, tokenNoiseSeed)
+    var s: Scheduler = budgetScheduler
     if (mode == "eager") {
         s = EagerScheduler()
     }
@@ -302,6 +304,79 @@ func codecLine(line: String): String {
     return codec.encode(m, form) + "\t" + codec.cost(m, form).toString()
 }
 
+// Required-argument contract for the richer codec entry point.
+//
+//   request  codec2|<form>|<budget>|<from>|<to>|<intent>|<reqcsv>|<payload...>
+//              form    natural | summary | structured | auto
+//              reqcsv  comma-separated required names; "-" means none (a
+//                      sentinel is used because an empty middle field would
+//                      make the split fragile)
+//              payload the remainder, re-joined with "|" as in `codec`
+//
+//   response <rendered message>\t<token cost>\t<actual form>
+//
+// `auto` compares the three renderings on the REAL payload and picks the
+// cheapest one that keeps every required name. The extra field records which
+// form won, so a caller can audit a cost decision instead of re-deriving it.
+func parseRequired(csv: String): ArrayList<String> {
+    let out = ArrayList<String>()
+    if (csv.size == 0 || csv == "-") {
+        return out
+    }
+    for (x in csv.split(",")) {
+        let name = x.trimAscii()
+        if (name.size > 0) {
+            out.add(name)
+        }
+    }
+    return out
+}
+
+func codec2Line(line: String): String {
+    let f = line.split("|")
+    if (8 > f.size) {
+        return "error\tcodec2 needs codec2|form|budget|from|to|intent|reqcsv|payload"
+    }
+    var budget: Int64 = 40
+    try {
+        budget = Int64.parse(f[2])
+    } catch (e: Exception) {
+        return "error\tbad budget [" + f[2] + "]"
+    }
+    if (budget < 1) {
+        budget = 1
+    }
+
+    var payload = ""
+    var i: Int64 = 7
+    while (f.size > i) {
+        if (payload.size > 0) {
+            payload += "|"
+        }
+        payload += f[i]
+        i += 1
+    }
+
+    let codec = Codec(budget)
+    let m = AgentMsg(f[3], f[4], f[5], payload)
+    let required = parseRequired(f[6])
+
+    if (f[1] == "auto") {
+        let choice = codec.chooseRequired(m, required)
+        return choice.rendered + "\t" + choice.cost.toString() + "\t" + msgFormLabel(choice.form)
+    }
+
+    var form = MsgForm.Natural
+    match (f[1]) {
+        case "natural" => form = MsgForm.Natural
+        case "summary" => form = MsgForm.Summary
+        case "structured" => form = MsgForm.Structured
+        case _ => return "error\tunknown form [" + f[1] + "]"
+    }
+    let text = codec.encodeRequired(m, form, required)
+    return text + "\t" + estimateTokens(text).toString() + "\t" + msgFormLabel(form)
+}
+
 /**
  * The pool restricted to its first `n` tools, in declaration order.
  *
@@ -328,6 +403,12 @@ func poolWithLimit(n: Int64): ToolPool {
 
 main(): Int64 {
     var pool = poolWithLimit(0)
+    // Noise settings are stateful across lines, like the pool itself. `pool|n`
+    // rebuilds the pool, so the score-noise settings are replayed onto it.
+    var scorePct: Int64 = 0
+    var scoreSeed: Int64 = 0
+    var tokenPct: Int64 = 0
+    var tokenSeed: Int64 = 0
     var running = true
     while (running) {
         match (Console.stdIn.readln()) {
@@ -338,7 +419,9 @@ main(): Int64 {
                         running = false
                     } else {
                         let head = flat.split("|")
-                        if (head.size >= 7 && head[0] == "codec") {
+                        if (head[0] == "codec2") {
+                            println(codec2Line(flat))
+                        } else if (head.size >= 7 && head[0] == "codec") {
                             println(codecLine(flat))
                         } else if (head.size == 2 && head[0] == "pool") {
                             // Stateful and deliberately separate from the plan
@@ -351,9 +434,33 @@ main(): Int64 {
                                 n = 0
                             }
                             pool = poolWithLimit(n)
+                            pool.setNoise(scorePct, scoreSeed)
                             println("ok\tpool=" + pool.size().toString())
+                        } else if (head.size == 3 && head[0] == "noise") {
+                            // Deterministic retrieval-score error for the
+                            // error-propagation study: pct percent, fixed seed.
+                            try {
+                                scorePct = Int64.parse(head[1])
+                                scoreSeed = Int64.parse(head[2])
+                            } catch (e: Exception) {
+                                scorePct = 0
+                                scoreSeed = 0
+                            }
+                            pool.setNoise(scorePct, scoreSeed)
+                            println("ok\tnoise=" + pool.getNoisePct().toString())
+                        } else if (head.size == 3 && head[0] == "tnoise") {
+                            // Token-estimate error, applied on the next plan
+                            // line only to the scheduler's decision inputs.
+                            try {
+                                tokenPct = Int64.parse(head[1])
+                                tokenSeed = Int64.parse(head[2])
+                            } catch (e: Exception) {
+                                tokenPct = 0
+                                tokenSeed = 0
+                            }
+                            println("ok\ttnoise=" + tokenPct.toString())
                         } else {
-                            println(planLine(flat, pool))
+                            println(planLine(flat, pool, tokenPct, tokenSeed))
                         }
                     }
                 }

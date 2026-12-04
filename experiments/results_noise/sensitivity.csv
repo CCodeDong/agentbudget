@@ -1,0 +1,9 @@
+signal,subset,first_pct_over_5,first_pct_over_10,slope_per_10pct
+rtt,overall,,,0.004063
+rtt,primary,10,10,0.040625
+score,overall,50,,0.008426
+score,primary,10,25,0.024444
+token,overall,25,25,0.032678
+token,primary,10,10,0.054345
+util,overall,10,10,0.084779
+util,primary,10,10,0.084779

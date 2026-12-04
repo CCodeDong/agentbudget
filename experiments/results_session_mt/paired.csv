@@ -1,0 +1,13 @@
+mode,net,token_cap,start_util,top_k,order_name,carry_success_rate,reset_success_rate,delta_success_rate,carry_tail10,reset_tail10,delta_tail10,carry_charged_total,reset_charged_total,delta_charged_total,carry_depletion_step
+budget,wifi_lan,8000,0.25,-50,natural,1.0,1.0,0.0,1.0,1.0,0.0,18372,51862,-33490,8
+budget,wifi_lan,8000,0.25,-50,reversed,1.0,1.0,0.0,1.0,1.0,0.0,18169,51862,-33693,6
+budget,wifi_lan,8000,0.25,-50,shuffle2026,1.0,1.0,0.0,1.0,1.0,0.0,18222,51862,-33640,8
+budget,wifi_lan,8000,0.25,0,natural,0.9,1.0,-0.1,0.7,1.0,-0.3,17610,51862,-34252,5
+budget,wifi_lan,8000,0.25,0,reversed,0.9667,1.0,-0.0333,1.0,1.0,0.0,17602,51862,-34260,5
+budget,wifi_lan,8000,0.25,0,shuffle2026,0.9,1.0,-0.1,0.8,1.0,-0.2,17632,51862,-34230,5
+budget,wifi_lan,16000,0.25,-50,natural,1.0,1.0,0.0,1.0,1.0,0.0,19635,51862,-32227,17
+budget,wifi_lan,16000,0.25,-50,reversed,1.0,1.0,0.0,1.0,1.0,0.0,19054,51862,-32808,16
+budget,wifi_lan,16000,0.25,-50,shuffle2026,1.0,1.0,0.0,1.0,1.0,0.0,19436,51862,-32426,17
+budget,wifi_lan,16000,0.25,0,natural,0.9,1.0,-0.1,0.7,1.0,-0.3,21432,51862,-30430,10
+budget,wifi_lan,16000,0.25,0,reversed,1.0,1.0,0.0,1.0,1.0,0.0,21445,51862,-30417,10
+budget,wifi_lan,16000,0.25,0,shuffle2026,0.9,1.0,-0.1,0.8,1.0,-0.2,21465,51862,-30397,10

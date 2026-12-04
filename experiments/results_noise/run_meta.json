@@ -1,0 +1,99 @@
+{
+  "cloud_cap": 10,
+  "engine": "D:\\codecj\\agentbudget\\projects\\agentbudget4cj\\bin\\agentbudget4cj.exe",
+  "engine_sha256": "a53f677f82632ebb1f70fa67395740b0905a3d1cf3c222722a9e4104b5fd584d",
+  "git_head": "b48e952f4041db332ebd8fe7a096e057a5c8b02a",
+  "grids": {
+    "rtt": {
+      "ks": [
+        -50
+      ],
+      "nets": [
+        "wifi",
+        "weak_lan",
+        "cellular380_lan",
+        "cellular420_lan"
+      ],
+      "utils": [
+        0.55,
+        0.75
+      ]
+    },
+    "score": {
+      "ks": [
+        -50,
+        0,
+        3
+      ],
+      "nets": [
+        "wifi",
+        "cellular380_lan"
+      ],
+      "utils": [
+        0.25,
+        0.55,
+        0.85
+      ]
+    },
+    "token": {
+      "ks": [
+        -50,
+        0,
+        3
+      ],
+      "nets": [
+        "wifi"
+      ],
+      "utils": [
+        0.25,
+        0.3,
+        0.4,
+        0.48,
+        0.55,
+        0.85,
+        0.9
+      ]
+    },
+    "util": {
+      "ks": [
+        -50,
+        0
+      ],
+      "nets": [
+        "wifi",
+        "cellular380_lan"
+      ],
+      "utils": [
+        0.28,
+        0.32,
+        0.48,
+        0.52,
+        0.58,
+        0.62,
+        0.78,
+        0.82
+      ]
+    }
+  },
+  "modes": [
+    "budget"
+  ],
+  "noise_algorithm": "fnv1a+lcg, uniform +/-pct, stochastic rounding",
+  "pcts": [
+    10,
+    25,
+    50
+  ],
+  "python": "3.15.1",
+  "rows": 146940,
+  "seed_base": 0,
+  "seeds": 20,
+  "signals": [
+    "score",
+    "token",
+    "rtt",
+    "util"
+  ],
+  "tasks": 30,
+  "token_cap": 8000
+}

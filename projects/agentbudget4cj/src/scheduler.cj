@@ -107,8 +107,47 @@ public class EagerScheduler <: Scheduler {
 public class BudgetScheduler <: Scheduler {
     private let stagedK: Int64
 
+    // Token-estimate error injection for the error-propagation study. Zero
+    // keeps the shipped behaviour. Deliberately scoped to the two places where
+    // the scheduler's own decision consumes the estimate; the reported
+    // `toolTokens` and the codec costs stay unperturbed so cost metrics remain
+    // comparable with the earlier experiments.
+    private var tokenNoisePct: Int64 = 0
+    private var tokenNoiseSeed: Int64 = 0
+
     public init(stagedK: Int64) {
         this.stagedK = stagedK
+    }
+
+    public func setTokenNoise(pct: Int64, seed: Int64): Unit {
+        var p = pct
+        if (p < 0) {
+            p = 0
+        }
+        if (p > 100) {
+            p = 100
+        }
+        this.tokenNoisePct = p
+        this.tokenNoiseSeed = seed
+    }
+
+    public func getTokenNoisePct(): Int64 {
+        return this.tokenNoisePct
+    }
+
+    /**
+     * Token estimate as the *decision* sees it.
+     *
+     * Keyed on the text and the query so that the eager gate and adaptive k use
+     * the same error for the same context within one plan call -- otherwise
+     * the scheduler could contradict itself.
+     */
+    private func estimateForDecision(s: String, query: String): Int64 {
+        let base = estimateTokens(s)
+        if (this.tokenNoisePct <= 0 || base <= 0) {
+            return base
+        }
+        return jitter(s, query, this.tokenNoiseSeed, 21, 22, base, this.tokenNoisePct)
     }
 
     public func name(): String {
@@ -123,12 +162,12 @@ public class BudgetScheduler <: Scheduler {
      * left for the model's reasoning and reply, which the experiments showed is
      * the binding constraint once the context is compressed.
      */
-    private func adaptiveK(pool: ToolPool, tokensLeft: Int64): Int64 {
+    private func adaptiveK(pool: ToolPool, tokensLeft: Int64, query: String): Int64 {
         let n = pool.size()
         if (n <= 0) {
             return 0
         }
-        let avg = estimateTokens(pool.eagerSchemas()) / n
+        let avg = this.estimateForDecision(pool.eagerSchemas(), query) / n
         if (avg <= 0) {
             return 1
         }
@@ -215,7 +254,7 @@ public class BudgetScheduler <: Scheduler {
 
         // ---- 1. tool injection ----
         let eagerCtx = pool.eagerSchemas()
-        let eagerTokens = estimateTokens(eagerCtx)
+        let eagerTokens = this.estimateForDecision(eagerCtx, query)
         var toolContext = ""
         var toolReason = ""
         var kUsed: Int64 = 0
@@ -226,7 +265,7 @@ public class BudgetScheduler <: Scheduler {
         } else {
             var k = this.stagedK
             if (k == 0) {
-                k = this.adaptiveK(pool, tokensLeft)
+                k = this.adaptiveK(pool, tokensLeft, query)
             } else if (k < 0) {
                 // Negative k selects the score-driven policy, with |k| as the
                 // threshold expressed in percent of the top score. Encoding the
