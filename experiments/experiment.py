@@ -580,9 +580,34 @@ def run_once(task, mode, engine, dec, urls, model, net, budget,
 # than as an invisible cost.
 # ---------------------------------------------------------------------------
 
+GENERIC_EXECUTOR_SYS = (
+    "You are the executor in a three-agent mobile assistant chain. You receive "
+    "one instruction and must carry it out. Reply with exactly 'EXECUTED: ', "
+    "then the tool name, then a JSON object containing every parameter name and "
+    "value you received. Do not omit, rename or summarise parameters."
+)
+
+GENERIC_VERIFIER_SYS = (
+    "You are the verifier in a three-agent mobile assistant chain. Decide "
+    "whether the message contains every required argument name listed below. "
+    "Reply with exactly 'VERDICT: OK' if all are present, otherwise reply "
+    "'VERDICT: FAIL missing=<comma-separated missing names>'.\nREQUIRED_ARGS: "
+)
+
+
 def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
-                  msg_mode="legacy"):
+                  msg_mode="legacy", tool_mode="mock"):
+    # `tool_mode == "mock"` is the historical path and must stay byte-identical:
+    # no `tools` field, the original ROLE prompts, and the original parsing.
+    real = tool_mode != "mock"
     planner_sys = build_system_prompt(dec["selected"], mode) + "\nROLE: planner"
+    tools = None
+    if real:
+        planner_sys = build_system_prompt(dec["selected"], mode)
+        if tool_mode in ("native", "auto"):
+            tools = build_openai_tools(dec["selected"], mode)
+        if tool_mode == "prompt":
+            planner_sys += PROMPT_MODE_SUFFIX
     url = urls["cloud"] if dec["route"] == "cloud" else urls["edge"]
     form = dec["msg_form"]
     required = list(task["required_args"])
@@ -593,7 +618,8 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
     t0 = time.perf_counter()
     try:
         r1 = call_model(url, model, [{"role": "system", "content": planner_sys},
-                                     {"role": "user", "content": task["utterance"]}])
+                                     {"role": "user", "content": task["utterance"]}],
+                        tools=tools)
     except Exception as exc:
         return {"task_id": task["id"], "mode": mode, "net": net["name"], "msg_form": form,
                 "summary_budget": summary_budget, "msg_mode": msg_mode,
@@ -604,9 +630,28 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
     tok += (r1.get("usage") or {}).get("prompt_tokens", 0)
     ctok += (r1.get("usage") or {}).get("completion_tokens", 0)
 
-    calls = (r1.get("choices") or [{}])[0].get("message", {}).get("tool_calls") or []
-    tool = calls[0]["function"]["name"] if calls else ""
-    args_json = (calls[0]["function"].get("arguments") if calls else "") or "{}"
+    cs1 = ""
+    if real:
+        name, args, cs1 = _extract_call(r1)
+        if tool_mode == "auto" and cs1 == "none":
+            # Same one-shot JSON retry as the single-step path: small local
+            # models often answer in prose even when tools are advertised.
+            try:
+                retry = call_model(url, model, [
+                    {"role": "system", "content": planner_sys + PROMPT_MODE_SUFFIX},
+                    {"role": "user", "content": task["utterance"]}])
+                rname, rargs, rsource = _extract_call(retry)
+                if rsource != "none":
+                    r1 = retry
+                    name, args, cs1 = rname, rargs, "text"
+            except Exception:  # noqa: BLE001 - keep the first response
+                pass
+        tool = name
+        args_json = json.dumps(args or {}, ensure_ascii=False) if args is not None else ""
+    else:
+        calls = (r1.get("choices") or [{}])[0].get("message", {}).get("tool_calls") or []
+        tool = calls[0]["function"]["name"] if calls else ""
+        args_json = (calls[0]["function"].get("arguments") if calls else "") or "{}"
 
     # The message representation is decided twice -- once as the scheduler's
     # budget-utilisation hint (`form`), and once here on the real payload. The
@@ -623,13 +668,37 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
             [(asked, summary_budget, "planner", "executor", "instruction",
               required, args_json)])[0]
 
+    exec_sys = GENERIC_EXECUTOR_SYS if real else "ROLE: executor"
     t0 = time.perf_counter()
-    r2 = call_model(urls["edge"], model, [{"role": "system", "content": "ROLE: executor"},
-                                          {"role": "user", "content": msg1}])
+    if real:
+        try:
+            r2 = call_model(urls["edge"], model,
+                            [{"role": "system", "content": exec_sys},
+                             {"role": "user", "content": msg1}])
+        except Exception as exc:  # noqa: BLE001 - recorded, not raised
+            return {"task_id": task["id"], "gold_tool": task["gold_tool"], "mode": mode,
+                    "net": net["name"], "route": dec["route"], "msg_form": form,
+                    "summary_budget": summary_budget, "msg_mode": msg_mode,
+                    "required_args": ",".join(required),
+                    "success": False, "tool_correct": tool == task["gold_tool"],
+                    "detail": f"executor call failed: {exc}", "error": str(exc),
+                    "prompt_tokens": tok, "completion_tokens": ctok,
+                    "tool_mode": tool_mode, "mt_prompt": "generic"}
+    else:
+        r2 = call_model(urls["edge"], model, [{"role": "system", "content": exec_sys},
+                                              {"role": "user", "content": msg1}])
     lat += (time.perf_counter() - t0) * 1000
     tok += (r2.get("usage") or {}).get("prompt_tokens", 0)
     ctok += (r2.get("usage") or {}).get("completion_tokens", 0)
-    exec_out = (r2.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    if real:
+        msg2_obj = (r2.get("choices") or [{}])[0].get("message") or {}
+        exec_out = msg2_obj.get("content") or ""
+        if not exec_out.strip() and msg2_obj.get("tool_calls"):
+            fn = msg2_obj["tool_calls"][0].get("function") or {}
+            exec_out = f"{fn.get('name', '')} {fn.get('arguments', '')}"
+    else:
+        exec_out = (r2.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    exec_args_ok = all(a in exec_out for a in required)
 
     if msg_mode == "legacy":
         msg2, c2 = engine.codec_batch(
@@ -641,18 +710,40 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
             [(asked, summary_budget, "executor", "verifier", "result",
               required, exec_out)])[0]
 
-    verifier_sys = "ROLE: verifier\nREQUIRED_ARGS: " + ", ".join(task["required_args"])
+    if real:
+        verifier_sys = GENERIC_VERIFIER_SYS + ", ".join(task["required_args"])
+    else:
+        verifier_sys = "ROLE: verifier\nREQUIRED_ARGS: " + ", ".join(task["required_args"])
     t0 = time.perf_counter()
-    r3 = call_model(urls["edge"], model, [{"role": "system", "content": verifier_sys},
-                                          {"role": "user", "content": msg2}])
+    if real:
+        try:
+            r3 = call_model(urls["edge"], model,
+                            [{"role": "system", "content": verifier_sys},
+                             {"role": "user", "content": msg2}])
+        except Exception as exc:  # noqa: BLE001 - recorded, not raised
+            return {"task_id": task["id"], "gold_tool": task["gold_tool"], "mode": mode,
+                    "net": net["name"], "route": dec["route"], "msg_form": form,
+                    "summary_budget": summary_budget, "msg_mode": msg_mode,
+                    "required_args": ",".join(required),
+                    "success": False, "tool_correct": tool == task["gold_tool"],
+                    "detail": f"verifier call failed: {exc}", "error": str(exc),
+                    "prompt_tokens": tok, "completion_tokens": ctok,
+                    "tool_mode": tool_mode, "mt_prompt": "generic",
+                    "exec_args_ok": exec_args_ok}
+    else:
+        r3 = call_model(urls["edge"], model, [{"role": "system", "content": verifier_sys},
+                                              {"role": "user", "content": msg2}])
     lat += (time.perf_counter() - t0) * 1000
     tok += (r3.get("usage") or {}).get("prompt_tokens", 0)
     ctok += (r3.get("usage") or {}).get("completion_tokens", 0)
     verdict = (r3.get("choices") or [{}])[0].get("message", {}).get("content") or ""
 
     tool_ok = tool == task["gold_tool"]
-    verified = "VERDICT: OK" in verdict
-    return {
+    if real:
+        verified = re.match(r"^\s*VERDICT:\s*OK\b", verdict.strip()) is not None
+    else:
+        verified = "VERDICT: OK" in verdict
+    out = {
         "task_id": task["id"], "gold_tool": task["gold_tool"], "mode": mode,
         "net": net["name"], "route": dec["route"], "msg_form": form,
         "summary_budget": summary_budget,
@@ -667,6 +758,22 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
         "success": bool(tool_ok and verified), "detail": verdict.strip()[:100],
         "engine_reason": dec["reason"], "error": "",
     }
+    if real:
+        # Attribution fields only exist on the real-model path, so the mock
+        # runs.csv keeps its historical header exactly. `msg2_has_args` is a
+        # deterministic check of what the verifier was actually shown, which
+        # separates a representation loss from a verifier mistake.
+        msg2_has_args = all(a in msg2 for a in required)
+        out.update({
+            "verified": verified,
+            "call_source_planner": cs1,
+            "mt_prompt": "generic",
+            "exec_args_ok": exec_args_ok,
+            "msg2_has_args": msg2_has_args,
+            "codec_lost": bool(exec_args_ok and not msg2_has_args),
+            "verify_false_neg": bool(msg2_has_args and not verified),
+        })
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -706,8 +813,12 @@ def main():
     # channel; `prompt` asks for a JSON object in the message body; `auto`
     # tries native and falls back to the JSON contract when the endpoint
     # answers in prose (common for small local models).
-    ap.add_argument("--tool-mode", default="auto",
-                    help="native|prompt|auto (single-step runs only)")
+    # Default None so each path can pick its own default: single-step runs use
+    # `auto` (native tools with a JSON retry), multi-turn keeps `mock` unless
+    # the user opts into a real endpoint.
+    ap.add_argument("--tool-mode", default=None,
+                    help="native|prompt|auto|mock; single-step defaults to auto, "
+                         "multi-turn defaults to mock")
     ap.add_argument("--token-cap", type=int, default=8000)
     ap.add_argument("--cloud-cap", type=int, default=10)
     ap.add_argument("--modes", default="eager,budget")
@@ -802,11 +913,12 @@ def main():
                                     continue
                                 if args.multiturn:
                                     rec = run_multiturn(task, mode, engine, dec, urls,
-                                                        args.model, net, sb, mm)
+                                                        args.model, net, sb, mm,
+                                                        tool_mode=args.tool_mode or "mock")
                                 else:
                                     rec = run_once(task, mode, engine, dec, urls,
                                                    args.model, net, budget,
-                                                   tool_mode=args.tool_mode)
+                                                   tool_mode=args.tool_mode or "auto")
                                 rec["budget_util"] = util
                                 rec["top_k"] = top_k
                                 rec["summary_budget"] = sb
