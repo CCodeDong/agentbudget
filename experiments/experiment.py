@@ -369,8 +369,81 @@ def build_system_prompt(selected, mode):
 # Model call
 # ---------------------------------------------------------------------------
 
-def call_model(base_url, model, messages, timeout=120):
-    payload = json.dumps({"model": model, "messages": messages, "temperature": 0}).encode("utf-8")
+def build_openai_tools(selected, mode):
+    """Tool declarations in the OpenAI `tools` format.
+
+    A real endpoint only emits `tool_calls` when it is told which functions
+    exist. The budget arm advertises only the tools whose full schema was
+    injected, mirroring the mock's rule that a tool without a full schema
+    cannot be called -- otherwise the compression decision would stop being
+    measurable.
+    """
+    out = []
+    for t in TOOLS:
+        if mode != "eager" and t["name"] not in selected:
+            continue
+        schema = t["schema"]["inputSchema"]
+        out.append({
+            "type": "function",
+            "function": {
+                "name": t["name"],
+                "description": t["desc"],
+                "parameters": schema,
+            },
+        })
+    return out
+
+
+def _extract_call(response):
+    """Return (name, arguments_dict, source) from a chat completion.
+
+    source is `native` when the endpoint produced standard tool_calls, and
+    `text` when the call had to be recovered from the message body (small local
+    models often answer in JSON instead of using the tools channel).
+    """
+    choice = (response.get("choices") or [{}])[0] or {}
+    msg = choice.get("message") or {}
+    calls = msg.get("tool_calls") or []
+    if calls:
+        fn = calls[0].get("function") or {}
+        raw = fn.get("arguments") or "{}"
+        try:
+            args = json.loads(raw) if isinstance(raw, str) else raw
+        except json.JSONDecodeError:
+            return fn.get("name") or "", None, "native"
+        return fn.get("name") or "", args, "native"
+
+    text = (msg.get("content") or "").strip()
+    if not text:
+        return "", None, "none"
+    # Tolerate markdown fences around the JSON object.
+    if "```" in text:
+        parts = text.split("```")
+        for part in parts:
+            part = part.strip()
+            if part.startswith("json"):
+                part = part[4:].strip()
+            if part.startswith("{"):
+                text = part
+                break
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return "", None, "none"
+    try:
+        obj = json.loads(text[start:end + 1])
+    except json.JSONDecodeError:
+        return "", None, "none"
+    name = obj.get("tool") or obj.get("name") or obj.get("function") or ""
+    args = obj.get("arguments") or obj.get("args") or {}
+    return name, args if isinstance(args, dict) else None, "text"
+
+
+def call_model(base_url, model, messages, tools=None, timeout=120):
+    body = {"model": model, "messages": messages, "temperature": 0}
+    if tools:
+        body["tools"] = tools
+        body["tool_choice"] = "auto"
+    payload = json.dumps(body).encode("utf-8")
     req = urllib.request.Request(
         base_url.rstrip("/") + "/chat/completions",
         data=payload,
@@ -407,9 +480,24 @@ def verify(response, task):
 # One run
 # ---------------------------------------------------------------------------
 
-def run_once(task, mode, engine, dec, urls, model, net, budget):
+PROMPT_MODE_SUFFIX = (
+    "\n\nRespond with ONLY a JSON object, no prose and no markdown:\n"
+    '{"tool": "<tool name>", "arguments": {<parameter>: <value>, ...}}\n'
+    "Use one of the tools listed above."
+)
+
+
+def run_once(task, mode, engine, dec, urls, model, net, budget,
+             tool_mode="auto", model_name=""):
+    system = build_system_prompt(dec["selected"], mode)
+    tools = None
+    if tool_mode in ("native", "auto"):
+        # A mock endpoint ignores `tools` and answers with tool_calls anyway.
+        tools = build_openai_tools(dec["selected"], mode)
+    if tool_mode == "prompt":
+        system += PROMPT_MODE_SUFFIX
     messages = [
-        {"role": "system", "content": build_system_prompt(dec["selected"], mode)},
+        {"role": "system", "content": system},
         {"role": "user", "content": task["utterance"]},
     ]
     url = urls["cloud"] if dec["route"] == "cloud" else urls["edge"]
@@ -417,15 +505,42 @@ def run_once(task, mode, engine, dec, urls, model, net, budget):
     t0 = time.perf_counter()
     error = ""
     try:
-        response = call_model(url, model, messages)
+        response = call_model(url, model, messages, tools=tools)
     except Exception as exc:  # noqa: BLE001 - surfaced into the record
         response = {}
         error = f"{type(exc).__name__}: {exc}"
     latency_ms = (time.perf_counter() - t0) * 1000.0
 
-    ok, detail = (False, "request failed") if error else verify(response, task)
+    call_source = "none"
+    if error:
+        ok, detail = False, "request failed"
+    else:
+        name, args, call_source = _extract_call(response)
+        if tool_mode == "auto" and call_source == "none":
+            # The endpoint took the tools but answered in prose; ask once more
+            # with the JSON contract, which is what small local models follow.
+            try:
+                messages[0]["content"] = system + PROMPT_MODE_SUFFIX
+                retry = call_model(url, model, messages, tools=None)
+                rname, rargs, rsource = _extract_call(retry)
+                if rsource != "none":
+                    response = retry
+                    name, args, call_source = rname, rargs, "text"
+            except Exception:  # noqa: BLE001 - keep the first response
+                pass
+        if call_source == "none":
+            ok, detail = False, "no tool call"
+        elif name != task["gold_tool"]:
+            ok, detail = False, f"wrong tool: {name}"
+        elif args is None:
+            ok, detail = False, "arguments not valid json"
+        else:
+            missing = [a for a in task["required_args"] if a not in args]
+            ok = not missing
+            detail = "ok" if ok else "missing args: " + ",".join(missing)
     usage = response.get("usage") or {}
     sim = response.get("x_sim") or {}
+    finish = ((response.get("choices") or [{}])[0] or {}).get("finish_reason", "") or ""
 
     return {
         "task_id": task["id"],
@@ -445,6 +560,10 @@ def run_once(task, mode, engine, dec, urls, model, net, budget):
         "success": ok,
         "detail": detail,
         "arg_source": sim.get("arg_source", ""),
+        "tool_mode": tool_mode,
+        "call_source": call_source,
+        "model_name": model_name or model,
+        "finish_reason": finish,
         "engine_reason": dec["reason"],
         "error": error,
     }
@@ -583,6 +702,12 @@ def main():
     ap.add_argument("--edge-url", default="http://127.0.0.1:8100/v1")
     ap.add_argument("--cloud-url", default="http://127.0.0.1:8100/v1")
     ap.add_argument("--model", default="mock-small-model")
+    # How the model is asked for a tool call. `native` uses the OpenAI `tools`
+    # channel; `prompt` asks for a JSON object in the message body; `auto`
+    # tries native and falls back to the JSON contract when the endpoint
+    # answers in prose (common for small local models).
+    ap.add_argument("--tool-mode", default="auto",
+                    help="native|prompt|auto (single-step runs only)")
     ap.add_argument("--token-cap", type=int, default=8000)
     ap.add_argument("--cloud-cap", type=int, default=10)
     ap.add_argument("--modes", default="eager,budget")
@@ -680,7 +805,8 @@ def main():
                                                         args.model, net, sb, mm)
                                 else:
                                     rec = run_once(task, mode, engine, dec, urls,
-                                                   args.model, net, budget)
+                                                   args.model, net, budget,
+                                                   tool_mode=args.tool_mode)
                                 rec["budget_util"] = util
                                 rec["top_k"] = top_k
                                 rec["summary_budget"] = sb
