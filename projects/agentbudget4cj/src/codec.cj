@@ -193,6 +193,25 @@ public class Codec {
      * report the real, upstream fault.
      */
     public func chooseRequired(m: AgentMsg, required: ArrayList<String>): CodecChoice {
+        return this.chooseCandidate(m, required, false)
+    }
+
+    /**
+     * Cheapest form that also keeps the message *readable as a whole*.
+     *
+     * The required-name contract is necessary but not sufficient when the next
+     * hop is a language model: a truncated payload with a `REQ:` header still
+     * contains every required name, yet a model reading it cannot tell which
+     * values were cut. Measured on Qwen2.5-7B, the truncating form caused 14/30
+     * false rejections downstream even though the names were present
+     * (docs/18 §10). So when the consumer is a model rather than a mechanical
+     * substring check, the caller asks for the lossless subset.
+     */
+    public func chooseLossless(m: AgentMsg, required: ArrayList<String>): CodecChoice {
+        return this.chooseCandidate(m, required, true)
+    }
+
+    private func chooseCandidate(m: AgentMsg, required: ArrayList<String>, losslessOnly: Bool): CodecChoice {
         let forms = [MsgForm.Structured, MsgForm.Natural, MsgForm.Summary]
         let costs = ArrayList<Int64>()
         let eligible = ArrayList<Bool>()
@@ -210,7 +229,7 @@ public class Codec {
                 case Summary => true
                 case _ => false
             }
-            if (isSummary && required.size == 0) {
+            if (isSummary && (required.size == 0 || losslessOnly)) {
                 ok = false
             }
             costs.add(estimateTokens(text))

@@ -193,6 +193,65 @@ public func testAutoUnsatisfiableFallsBackToStructured() {
 }
 
 // ---------------------------------------------------------------------------
+// auto_lossless: never truncate, for hops consumed by a language model
+// ---------------------------------------------------------------------------
+
+@Test
+public func testLosslessNeverPicksSummary() {
+    let c = Codec(20)
+    let m = sampleMsg(longPayload())
+    let choice = c.chooseLossless(m, reqs(["title", "start"]))
+    @Expect(msgFormLabel(choice.form) != "summary", true)
+}
+
+@Test
+public func testLosslessPicksCheapestOfLosslessForms() {
+    let c = Codec(20)
+    let m = sampleMsg(longPayload())
+    let r = reqs(["title", "start"])
+    let choice = c.chooseLossless(m, r)
+    let structured = c.costRequired(m, MsgForm.Structured, r)
+    let natural = c.costRequired(m, MsgForm.Natural, r)
+    var best = natural
+    if (structured < natural) {
+        best = structured
+    }
+    @Expect(choice.cost, best)
+}
+
+@Test
+public func testLosslessStillKeepsEveryRequiredName() {
+    let c = Codec(1)
+    let m = sampleMsg(longPayload())
+    let r = reqs(["title", "start"])
+    let choice = c.chooseLossless(m, r)
+    var all = true
+    for (name in r) {
+        if (!choice.rendered.contains(name)) {
+            all = false
+        }
+    }
+    @Expect(all, true)
+}
+
+@Test
+public func testLosslessWithEmptyRequiredStillLossless() {
+    let c = Codec(5)
+    let m = sampleMsg(longPayload())
+    let choice = c.chooseLossless(m, noReqs())
+    @Expect(msgFormLabel(choice.form) != "summary", true)
+}
+
+@Test
+public func testCodec2LineAutoLosslessReturnsConcreteForm() {
+    let out = codec2Line("codec2|auto_lossless|20|p|e|i|title|{\"title\":\"x\"}")
+    let parts = out.split("\t")
+    @Expect(parts.size, 3)
+    @Expect(parts[2] != "summary", true)
+    @Expect(parts[2] != "auto_lossless", true)
+}
+
+// ---------------------------------------------------------------------------
 // Wire protocol
 // ---------------------------------------------------------------------------
 

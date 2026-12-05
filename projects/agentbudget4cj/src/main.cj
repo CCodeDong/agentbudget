@@ -365,6 +365,13 @@ func codec2Line(line: String): String {
         let choice = codec.chooseRequired(m, required)
         return choice.rendered + "\t" + choice.cost.toString() + "\t" + msgFormLabel(choice.form)
     }
+    // `auto_lossless` is for hops whose consumer is a language model: the
+    // required-name contract alone is not enough, because truncation confuses
+    // the reader even when every name survives (docs/18 §10).
+    if (f[1] == "auto_lossless") {
+        let choice = codec.chooseLossless(m, required)
+        return choice.rendered + "\t" + choice.cost.toString() + "\t" + msgFormLabel(choice.form)
+    }
 
     var form = MsgForm.Natural
     match (f[1]) {

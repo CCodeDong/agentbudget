@@ -663,7 +663,8 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
             [(form, summary_budget, "planner", "executor", "instruction", args_json)])[0]
         form1 = form
     else:
-        asked = form if msg_mode == "guaranteed" else "auto"
+        asked = form if msg_mode == "guaranteed" else (
+            "auto_lossless" if msg_mode == "lossless" else "auto")
         msg1, c1, form1 = engine.codec2_batch(
             [(asked, summary_budget, "planner", "executor", "instruction",
               required, args_json)])[0]
@@ -705,7 +706,8 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
             [(form, summary_budget, "executor", "verifier", "result", exec_out)])[0]
         form2 = form
     else:
-        asked = form if msg_mode == "guaranteed" else "auto"
+        asked = form if msg_mode == "guaranteed" else (
+            "auto_lossless" if msg_mode == "lossless" else "auto")
         msg2, c2, form2 = engine.codec2_batch(
             [(asked, summary_budget, "executor", "verifier", "result",
               required, exec_out)])[0]
@@ -855,7 +857,9 @@ def main():
     # `guaranteed` keeps the scheduler's form but re-attaches required names;
     # `auto` lets the codec pick the cheapest form on the real payload.
     ap.add_argument("--msg-mode", default="legacy",
-                    help="legacy|guaranteed|auto (comma-separated; needs --multiturn)")
+                    help="legacy|guaranteed|auto|lossless (comma-separated; needs "
+                         "--multiturn). `lossless` never truncates -- use it when "
+                         "the next hop is a model, not a substring checker")
     # The character budget of the truncating `summary` form. Sweeping it turns
     # "summary is dominated" from a single observation into a regularity: the
     # claim is only interesting if it holds at every budget, not at one value.
@@ -876,9 +880,10 @@ def main():
     ks = [int(k) for k in args.ks.split(",") if k.strip()]
     budgets = [int(b) for b in args.summary_budgets.split(",") if b.strip()]
     msg_modes = [m.strip() for m in args.msg_mode.split(",") if m.strip()]
-    bad_modes = [m for m in msg_modes if m not in ("legacy", "guaranteed", "auto")]
+    bad_modes = [m for m in msg_modes
+                 if m not in ("legacy", "guaranteed", "auto", "lossless")]
     if bad_modes:
-        ap.error(f"unknown --msg-mode {bad_modes}; choose legacy|guaranteed|auto")
+        ap.error(f"unknown --msg-mode {bad_modes}; choose legacy|guaranteed|auto|lossless")
     if any(m != "legacy" for m in msg_modes) and not args.multiturn:
         ap.error("--msg-mode guaranteed/auto only applies with --multiturn")
     tasks = TASKS[: args.limit] if args.limit else TASKS
