@@ -211,6 +211,54 @@ SUITES = [
                    "msg_mode": ["auto", "guaranteed", "legacy"]},
         "runs": 90,
     },
+    # Real-model suites. These cannot be reproduced by `--run`: they need a
+    # local Ollama endpoint and a specific model (`qwen2.5-8k`, `qwen2.5-3b-8k`).
+    # They are inventoried so the reported numbers have a traceable home.
+    {
+        "out": "results_realmodel",
+        "why": "§9 (docs/18) — single-step against Qwen2.5-7B via Ollama.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.55, 0.85], "top_k": [-50, 3]},
+        "runs": 120,
+    },
+    {
+        "out": "results_realmodel_3b",
+        "why": "§11 (docs/18) — single-step against Qwen2.5-3B for the on-device "
+               "comparison.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.55, 0.85], "top_k": [-50, 3]},
+        "runs": 120,
+    },
+    {
+        "out": "results_realmodel_mt",
+        "why": "§10 (docs/18) — three-agent loop against Qwen2.5-7B.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45, 0.85], "top_k": [-50],
+                   "msg_mode": ["auto", "legacy"]},
+        "runs": 120,
+    },
+    {
+        "out": "results_realmodel_mt_3b",
+        "why": "§11 (docs/18) — three-agent loop against Qwen2.5-3B.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45, 0.85], "top_k": [-50],
+                   "msg_mode": ["auto", "legacy"]},
+        "runs": 120,
+    },
+    {
+        "out": "results_realmodel_mt_v2",
+        "why": "§10.5 (docs/18) — legacy / auto / lossless under the three-agent "
+               "loop; the lossless arm is the fix for truncation.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45, 0.85], "top_k": [-50],
+                   "msg_mode": ["auto", "legacy", "lossless"]},
+        "runs": 180,
+    },
     {
         "out": "results",
         "why": "SUPERSEDED — the original five-tool run, produced before the "
@@ -292,8 +340,12 @@ def do_check():
             print(f"  runs             declared {s['runs']}, on disk {runs}   <- MISMATCH")
             ok = False
         if ok:
-            tag = ("HISTORICAL - superseded, kept as a record, NOT reproducible"
-                   if s.get("historical") else "reproducible")
+            if s.get("historical"):
+                tag = "HISTORICAL - superseded, kept as a record, NOT reproducible"
+            elif s.get("external"):
+                tag = "EXTERNAL - needs a local model endpoint (Ollama), not `--run`"
+            else:
+                tag = "reproducible"
             print(f"  OK  grid matches, {runs} runs  [{tag}]")
         else:
             problems += 1
@@ -360,7 +412,9 @@ def run_suites(names, all_suites):
             if s.get("args") is None:
                 # Historical suites keep a record but have no command line:
                 # rerunning them is not possible by construction.
-                print(f"\n[reproduce] skipping {s['out']}: historical, no command recorded")
+                kind = "external (needs a local model endpoint)" \
+                    if s.get("external") else "historical"
+                print(f"\n[reproduce] skipping {s['out']}: {kind}, no command recorded")
                 continue
             prog = EXP / s.get("script", "experiment.py")
             cmd = [sys.executable, str(prog), *s["args"], "--out", s["out"]]
@@ -424,6 +478,7 @@ def write_manifest():
             "args": s["args"],
             "script": s.get("script", "experiment.py"),
             "historical": bool(s.get("historical")),
+            "external": bool(s.get("external")),
             "runs": sum(r.get("runs", 0) for r in rows),
             "runs_csv_sha256_16": sha256(d / "runs.csv") if (d / "runs.csv").exists() else None,
         })
