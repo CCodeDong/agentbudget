@@ -15,6 +15,7 @@
       ],
       "script": "experiment.py",
       "historical": false,
+      "external": false,
       "runs": 540,
       "runs_csv_sha256_16": "be850de483f1bed8"
     },
@@ -33,6 +34,7 @@
       ],
       "script": "experiment.py",
       "historical": false,
+      "external": false,
       "runs": 300,
       "runs_csv_sha256_16": "d595560861ce467a"
     },
@@ -52,6 +54,7 @@
       ],
       "script": "experiment.py",
       "historical": false,
+      "external": false,
       "runs": 180,
       "runs_csv_sha256_16": "1e3226553525a67a"
     },
@@ -73,6 +76,7 @@
       ],
       "script": "experiment.py",
       "historical": false,
+      "external": false,
       "runs": 300,
       "runs_csv_sha256_16": "d4970b8620fd5388"
     },
@@ -92,6 +96,7 @@
       ],
       "script": "experiment.py",
       "historical": false,
+      "external": false,
       "runs": 450,
       "runs_csv_sha256_16": "e75d8865b95e92f9"
     },
@@ -111,6 +116,7 @@
       ],
       "script": "experiment.py",
       "historical": false,
+      "external": false,
       "runs": 540,
       "runs_csv_sha256_16": "77751ad396b203d1"
     },
@@ -129,6 +135,7 @@
       ],
       "script": "experiment.py",
       "historical": false,
+      "external": false,
       "runs": 540,
       "runs_csv_sha256_16": "d857d12a442fcdd7"
     },
@@ -141,6 +148,7 @@
       ],
       "script": "experiment.py",
       "historical": false,
+      "external": false,
       "runs": 18,
       "runs_csv_sha256_16": "46ccf228eff0ad27"
     },
@@ -160,6 +168,7 @@
       ],
       "script": "experiment.py",
       "historical": false,
+      "external": false,
       "runs": 12,
       "runs_csv_sha256_16": "2d7890b5d5568f71"
     },
@@ -176,6 +185,7 @@
       ],
       "script": "noise_experiment.py",
       "historical": false,
+      "external": false,
       "runs": 146940,
       "runs_csv_sha256_16": "246d4fa71dc81298"
     },
@@ -188,6 +198,7 @@
       ],
       "script": "session_experiment.py",
       "historical": false,
+      "external": false,
       "runs": 1620,
       "runs_csv_sha256_16": "28d5b2677353f9f5"
     },
@@ -203,6 +214,7 @@
       ],
       "script": "session_experiment.py",
       "historical": false,
+      "external": false,
       "runs": 360,
       "runs_csv_sha256_16": "047c24437e433b5a"
     },
@@ -226,8 +238,109 @@
       ],
       "script": "experiment.py",
       "historical": false,
+      "external": false,
       "runs": 90,
       "runs_csv_sha256_16": "27143f3460b500d6"
+    },
+    {
+      "out": "results_realmodel",
+      "why": "§9 (docs/18) — single-step against Qwen2.5-7B via Ollama.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 120,
+      "runs_csv_sha256_16": "688b59cf1ee09440"
+    },
+    {
+      "out": "results_realmodel_3b",
+      "why": "§11 (docs/18) — single-step against Qwen2.5-3B for the on-device comparison.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 120,
+      "runs_csv_sha256_16": "b9ad41fd1e64c619"
+    },
+    {
+      "out": "results_realmodel_mt",
+      "why": "§10 (docs/18) — three-agent loop against Qwen2.5-7B.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 120,
+      "runs_csv_sha256_16": "cb577a338ebeb938"
+    },
+    {
+      "out": "results_realmodel_mt_3b",
+      "why": "§11 (docs/18) — three-agent loop against Qwen2.5-3B.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 120,
+      "runs_csv_sha256_16": "70e2764e20dd62f0"
+    },
+    {
+      "out": "results_realmodel_mt_v2",
+      "why": "§10.5 (docs/18) — legacy / auto / lossless under the three-agent loop; the lossless arm is the fix for truncation.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 180,
+      "runs_csv_sha256_16": "240a91c42e796fb2"
+    },
+    {
+      "out": "results_realmodel_mt_7b_v2prompt",
+      "why": "§10.6 (docs/18) — 7B with verifier prompt v2; false negatives drop to zero.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 60,
+      "runs_csv_sha256_16": "165a265b4b0a86d8"
+    },
+    {
+      "out": "results_realmodel_mt_3b_v1prompt",
+      "why": "§10.6 (docs/18) — 3B with verifier prompt v1 (control).",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 60,
+      "runs_csv_sha256_16": "c97a373fa48eb45a"
+    },
+    {
+      "out": "results_realmodel_mt_3b_v2prompt",
+      "why": "§10.6 (docs/18) — 3B with verifier prompt v2; still fails, which localises the problem to model capability rather than wording.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 60,
+      "runs_csv_sha256_16": "b692024efdfd6f99"
+    },
+    {
+      "out": "results_realmodel_zh",
+      "why": "§20 (docs/20) — the Chinese task set against Qwen2.5-7B.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 60,
+      "runs_csv_sha256_16": "3f5c328f004233a2"
+    },
+    {
+      "out": "results_realmodel_zh_3b",
+      "why": "§20 (docs/20) — the Chinese task set against Qwen2.5-3B.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 60,
+      "runs_csv_sha256_16": "a1804a8d3e73726b"
     },
     {
       "out": "results",
@@ -235,6 +348,7 @@
       "args": null,
       "script": "experiment.py",
       "historical": true,
+      "external": false,
       "runs": 540,
       "runs_csv_sha256_16": "a4343658aefef6ee"
     },
@@ -244,6 +358,7 @@
       "args": null,
       "script": "experiment.py",
       "historical": true,
+      "external": false,
       "runs": 540,
       "runs_csv_sha256_16": "2a053f033d120bbb"
     }
@@ -286,5 +401,5 @@
       "sha256_16": "35e20d7f16215e18"
     }
   ],
-  "total_runs": 152970
+  "total_runs": 153930
 }

@@ -279,6 +279,14 @@ public class BudgetScheduler <: Scheduler {
                 }
                 k = this.adaptiveKByScore(pool, query, alphaPct)
             }
+            // A fixed k larger than the pool would otherwise be reported as if
+            // that many schemas were exposed, while `stagedSchemas` silently
+            // caps at the pool size. Found by the fuzz suite (k=8 on a 5-tool
+            // pool); no recorded suite ever hit it, because they pair k=8 only
+            // with the 15-tool pool.
+            if (k > pool.size()) {
+                k = pool.size()
+            }
             kUsed = k
             toolContext = pool.stagedSchemas(query, k)
             toolReason = "two-stage-top" + k.toString()

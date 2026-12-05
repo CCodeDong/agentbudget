@@ -30,6 +30,32 @@ func samplePool(): ToolPool {
 }
 
 @Test
+public func testChineseKeywordsSelectTheRightTool() {
+    // Keywords are scoring-only: the rendered context and token costs must not
+    // change, but a Chinese query with spaces must reach the right tool.
+    let pool = ToolPool()
+    pool.add(ToolSpec("file.search", "search files by keyword", ["query", "limit"],
+        sampleSchema("file.search"), "文件 搜索 查找 文档 资料"))
+    pool.add(ToolSpec("weather.query", "query the weather forecast", ["city"],
+        sampleSchema("weather.query"), "天气 气温 预报"))
+    let picked = pool.selectTopK("搜索 文件 季度 报告", 1)
+    @Expect(picked.size, 1)
+    @Expect(picked[0].name, "file.search")
+    let weather = pool.selectTopK("今天 天气 怎么样", 1)
+    @Expect(weather[0].name, "weather.query")
+}
+
+@Test
+public func testKeywordsDoNotChangeRenderedCost() {
+    let a = ToolSpec("file.search", "search files by keyword", ["query", "limit"],
+        sampleSchema("file.search"), "文件 搜索")
+    let b = ToolSpec("file.search", "search files by keyword", ["query", "limit"],
+        sampleSchema("file.search"))
+    @Expect(a.summaryTokens(), b.summaryTokens())
+    @Expect(a.fullTokens(), b.fullTokens())
+}
+
+@Test
 public func testEstimateTokensBasics() {
     @Expect(estimateTokens(""), 0)
     @Expect(estimateTokens("abcd"), 1)

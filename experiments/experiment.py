@@ -173,6 +173,71 @@ def _tasks():
 TASKS = _tasks()
 
 
+def _tasks_zh():
+    """The same five gold tools and arguments, phrased in Chinese.
+
+    Words are space-separated because the engine's lexical matcher splits on
+    spaces (see docs/20). The gold tool, required arguments and difficulty are
+    identical to the English set, so the two runs are comparable per task.
+    """
+    out = []
+    specs = [
+        ("calendar.create", ["title", "start"], "hard", [
+            "在 日历 上 安排 一个 会议 标题 设计 评审 开始 明天 三点",
+            "创建 一个 日程 标题 站会 开始 每个 工作日 早上",
+            "把 会议 加到 日历 标题 客户 电话 开始 十点",
+            "安排 日程 标题 项目 启动 开始 周五",
+            "日历 里 新建 会议 标题 看牙 开始 下周二",
+            "帮我 创建 一个 日程 会议 标题 学术 报告 开始 下午",
+        ]),
+        ("contact.lookup", ["name"], "easy", [
+            "在 通讯录 里 查 联系人 名字 李伟",
+            "找 联系人 名字 张老师",
+            "查 联系人 电话 供应商 的 那位",
+            "在 通讯录 搜索 联系人 名字 助教",
+            "查 一下 联系人 名字 王芳",
+            "从 昨天的 会议 邀请 里 找 联系人 名字",
+        ]),
+        ("file.search", ["query", "limit"], "medium", [
+            "搜索 文件 关键字 季度 报告 草稿 数量 十",
+            "查找 文档 预算 表格 数量 五",
+            "搜索 文件 里 上周 的 课件 数量 十",
+            "查找 资料 文献 综述 数量 三",
+            "搜索 文件 实验 日志 数量 十",
+            "查找 文件 项目 方案 修订 数量 五",
+        ]),
+        ("notice.send", ["text"], "easy", [
+            "发 一个 通知 内容 截止 日期 快到了",
+            "发 通知 内容 编译 完成",
+            "发 一个 提醒 通知 内容 会议 链接",
+            "发 通知 内容 电量 低",
+            "发 提醒 通知 内容 记得 交 作业",
+            "发 一个 通知 内容 下载 完成",
+        ]),
+        ("web.search", ["query", "limit"], "medium", [
+            "网页 搜索 最新 智能体 框架 新闻 数量 十",
+            "网上 搜索 明天 天气 预报 数量 五",
+            "网页 搜索 那个 接口 文档 数量 三",
+            "网上 查找 新 版本 发布 说明 数量 五",
+            "网页 搜索 端侧 推理 论文 数量 十",
+            "网上 搜索 去 会议 的 火车 时刻 数量 五",
+        ]),
+    ]
+    for gold, req, diff, utterances in specs:
+        for i, u in enumerate(utterances):
+            out.append({
+                "id": f"{gold}#zh{i}",
+                "utterance": u,
+                "gold_tool": gold,
+                "required_args": req,
+                "difficulty": {"easy": 0.2, "medium": 0.5, "hard": 0.8}[diff],
+            })
+    return out
+
+
+TASKS_ZH = _tasks_zh()
+
+
 # ---------------------------------------------------------------------------
 # Network profiles
 # ---------------------------------------------------------------------------
@@ -369,8 +434,81 @@ def build_system_prompt(selected, mode):
 # Model call
 # ---------------------------------------------------------------------------
 
-def call_model(base_url, model, messages, timeout=120):
-    payload = json.dumps({"model": model, "messages": messages, "temperature": 0}).encode("utf-8")
+def build_openai_tools(selected, mode):
+    """Tool declarations in the OpenAI `tools` format.
+
+    A real endpoint only emits `tool_calls` when it is told which functions
+    exist. The budget arm advertises only the tools whose full schema was
+    injected, mirroring the mock's rule that a tool without a full schema
+    cannot be called -- otherwise the compression decision would stop being
+    measurable.
+    """
+    out = []
+    for t in TOOLS:
+        if mode != "eager" and t["name"] not in selected:
+            continue
+        schema = t["schema"]["inputSchema"]
+        out.append({
+            "type": "function",
+            "function": {
+                "name": t["name"],
+                "description": t["desc"],
+                "parameters": schema,
+            },
+        })
+    return out
+
+
+def _extract_call(response):
+    """Return (name, arguments_dict, source) from a chat completion.
+
+    source is `native` when the endpoint produced standard tool_calls, and
+    `text` when the call had to be recovered from the message body (small local
+    models often answer in JSON instead of using the tools channel).
+    """
+    choice = (response.get("choices") or [{}])[0] or {}
+    msg = choice.get("message") or {}
+    calls = msg.get("tool_calls") or []
+    if calls:
+        fn = calls[0].get("function") or {}
+        raw = fn.get("arguments") or "{}"
+        try:
+            args = json.loads(raw) if isinstance(raw, str) else raw
+        except json.JSONDecodeError:
+            return fn.get("name") or "", None, "native"
+        return fn.get("name") or "", args, "native"
+
+    text = (msg.get("content") or "").strip()
+    if not text:
+        return "", None, "none"
+    # Tolerate markdown fences around the JSON object.
+    if "```" in text:
+        parts = text.split("```")
+        for part in parts:
+            part = part.strip()
+            if part.startswith("json"):
+                part = part[4:].strip()
+            if part.startswith("{"):
+                text = part
+                break
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return "", None, "none"
+    try:
+        obj = json.loads(text[start:end + 1])
+    except json.JSONDecodeError:
+        return "", None, "none"
+    name = obj.get("tool") or obj.get("name") or obj.get("function") or ""
+    args = obj.get("arguments") or obj.get("args") or {}
+    return name, args if isinstance(args, dict) else None, "text"
+
+
+def call_model(base_url, model, messages, tools=None, timeout=120):
+    body = {"model": model, "messages": messages, "temperature": 0}
+    if tools:
+        body["tools"] = tools
+        body["tool_choice"] = "auto"
+    payload = json.dumps(body).encode("utf-8")
     req = urllib.request.Request(
         base_url.rstrip("/") + "/chat/completions",
         data=payload,
@@ -407,9 +545,24 @@ def verify(response, task):
 # One run
 # ---------------------------------------------------------------------------
 
-def run_once(task, mode, engine, dec, urls, model, net, budget):
+PROMPT_MODE_SUFFIX = (
+    "\n\nRespond with ONLY a JSON object, no prose and no markdown:\n"
+    '{"tool": "<tool name>", "arguments": {<parameter>: <value>, ...}}\n'
+    "Use one of the tools listed above."
+)
+
+
+def run_once(task, mode, engine, dec, urls, model, net, budget,
+             tool_mode="auto", model_name=""):
+    system = build_system_prompt(dec["selected"], mode)
+    tools = None
+    if tool_mode in ("native", "auto"):
+        # A mock endpoint ignores `tools` and answers with tool_calls anyway.
+        tools = build_openai_tools(dec["selected"], mode)
+    if tool_mode == "prompt":
+        system += PROMPT_MODE_SUFFIX
     messages = [
-        {"role": "system", "content": build_system_prompt(dec["selected"], mode)},
+        {"role": "system", "content": system},
         {"role": "user", "content": task["utterance"]},
     ]
     url = urls["cloud"] if dec["route"] == "cloud" else urls["edge"]
@@ -417,15 +570,42 @@ def run_once(task, mode, engine, dec, urls, model, net, budget):
     t0 = time.perf_counter()
     error = ""
     try:
-        response = call_model(url, model, messages)
+        response = call_model(url, model, messages, tools=tools)
     except Exception as exc:  # noqa: BLE001 - surfaced into the record
         response = {}
         error = f"{type(exc).__name__}: {exc}"
     latency_ms = (time.perf_counter() - t0) * 1000.0
 
-    ok, detail = (False, "request failed") if error else verify(response, task)
+    call_source = "none"
+    if error:
+        ok, detail = False, "request failed"
+    else:
+        name, args, call_source = _extract_call(response)
+        if tool_mode == "auto" and call_source == "none":
+            # The endpoint took the tools but answered in prose; ask once more
+            # with the JSON contract, which is what small local models follow.
+            try:
+                messages[0]["content"] = system + PROMPT_MODE_SUFFIX
+                retry = call_model(url, model, messages, tools=None)
+                rname, rargs, rsource = _extract_call(retry)
+                if rsource != "none":
+                    response = retry
+                    name, args, call_source = rname, rargs, "text"
+            except Exception:  # noqa: BLE001 - keep the first response
+                pass
+        if call_source == "none":
+            ok, detail = False, "no tool call"
+        elif name != task["gold_tool"]:
+            ok, detail = False, f"wrong tool: {name}"
+        elif args is None:
+            ok, detail = False, "arguments not valid json"
+        else:
+            missing = [a for a in task["required_args"] if a not in args]
+            ok = not missing
+            detail = "ok" if ok else "missing args: " + ",".join(missing)
     usage = response.get("usage") or {}
     sim = response.get("x_sim") or {}
+    finish = ((response.get("choices") or [{}])[0] or {}).get("finish_reason", "") or ""
 
     return {
         "task_id": task["id"],
@@ -445,6 +625,10 @@ def run_once(task, mode, engine, dec, urls, model, net, budget):
         "success": ok,
         "detail": detail,
         "arg_source": sim.get("arg_source", ""),
+        "tool_mode": tool_mode,
+        "call_source": call_source,
+        "model_name": model_name or model,
+        "finish_reason": finish,
         "engine_reason": dec["reason"],
         "error": error,
     }
@@ -461,9 +645,60 @@ def run_once(task, mode, engine, dec, urls, model, net, budget):
 # than as an invisible cost.
 # ---------------------------------------------------------------------------
 
+GENERIC_EXECUTOR_SYS = (
+    "You are the executor in a three-agent mobile assistant chain. You receive "
+    "one instruction and must carry it out. Reply with exactly 'EXECUTED: ', "
+    "then the tool name, then a JSON object containing every parameter name and "
+    "value you received. Do not omit, rename or summarise parameters."
+)
+
+GENERIC_VERIFIER_SYS = (
+    "You are the verifier in a three-agent mobile assistant chain. Decide "
+    "whether the message contains every required argument name listed below. "
+    "Reply with exactly 'VERDICT: OK' if all are present, otherwise reply "
+    "'VERDICT: FAIL missing=<comma-separated missing names>'.\nREQUIRED_ARGS: "
+)
+
+# Prompt v2. The v1 verifier prompt left 1/30 false negatives on 7B and was
+# unusable on 3B; both models read the checklist more reliably when told how
+# to search (case-insensitive, anywhere in the message, no value checking) and
+# when the answer format is pinned to the first line.
+GENERIC_EXECUTOR_SYS_V2 = (
+    "You are the executor in a three-agent mobile assistant chain.\n"
+    "The user message is an instruction that contains a tool call with its "
+    "parameters.\n"
+    "Reply on one line, exactly:\n"
+    "EXECUTED: <tool name> {<all parameters as a JSON object>}\n"
+    "Copy every parameter name and value verbatim; never omit, rename or "
+    "summarise a parameter."
+)
+
+GENERIC_VERIFIER_SYS_V2 = (
+    "You are the verifier in a three-agent mobile assistant chain.\n"
+    "You receive one message. Below is a list of required argument names.\n"
+    "Task: for EACH required name, check whether that exact name appears "
+    "anywhere in the message (case-insensitive; it may be inside JSON, after "
+    "a comma, or in a REQ: header). Do not judge the values, only the names.\n"
+    "If every name is present, your first line must be exactly: VERDICT: OK\n"
+    "If any name is absent, your first line must be exactly: "
+    "VERDICT: FAIL missing=<comma-separated absent names>\n"
+    "Do not write anything before the verdict line.\nREQUIRED_ARGS: "
+)
+
+
 def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
-                  msg_mode="legacy"):
+                  msg_mode="legacy", tool_mode="mock", mt_prompt="v2"):
+    # `tool_mode == "mock"` is the historical path and must stay byte-identical:
+    # no `tools` field, the original ROLE prompts, and the original parsing.
+    real = tool_mode != "mock"
     planner_sys = build_system_prompt(dec["selected"], mode) + "\nROLE: planner"
+    tools = None
+    if real:
+        planner_sys = build_system_prompt(dec["selected"], mode)
+        if tool_mode in ("native", "auto"):
+            tools = build_openai_tools(dec["selected"], mode)
+        if tool_mode == "prompt":
+            planner_sys += PROMPT_MODE_SUFFIX
     url = urls["cloud"] if dec["route"] == "cloud" else urls["edge"]
     form = dec["msg_form"]
     required = list(task["required_args"])
@@ -474,7 +709,8 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
     t0 = time.perf_counter()
     try:
         r1 = call_model(url, model, [{"role": "system", "content": planner_sys},
-                                     {"role": "user", "content": task["utterance"]}])
+                                     {"role": "user", "content": task["utterance"]}],
+                        tools=tools)
     except Exception as exc:
         return {"task_id": task["id"], "mode": mode, "net": net["name"], "msg_form": form,
                 "summary_budget": summary_budget, "msg_mode": msg_mode,
@@ -485,9 +721,28 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
     tok += (r1.get("usage") or {}).get("prompt_tokens", 0)
     ctok += (r1.get("usage") or {}).get("completion_tokens", 0)
 
-    calls = (r1.get("choices") or [{}])[0].get("message", {}).get("tool_calls") or []
-    tool = calls[0]["function"]["name"] if calls else ""
-    args_json = (calls[0]["function"].get("arguments") if calls else "") or "{}"
+    cs1 = ""
+    if real:
+        name, args, cs1 = _extract_call(r1)
+        if tool_mode == "auto" and cs1 == "none":
+            # Same one-shot JSON retry as the single-step path: small local
+            # models often answer in prose even when tools are advertised.
+            try:
+                retry = call_model(url, model, [
+                    {"role": "system", "content": planner_sys + PROMPT_MODE_SUFFIX},
+                    {"role": "user", "content": task["utterance"]}])
+                rname, rargs, rsource = _extract_call(retry)
+                if rsource != "none":
+                    r1 = retry
+                    name, args, cs1 = rname, rargs, "text"
+            except Exception:  # noqa: BLE001 - keep the first response
+                pass
+        tool = name
+        args_json = json.dumps(args or {}, ensure_ascii=False) if args is not None else ""
+    else:
+        calls = (r1.get("choices") or [{}])[0].get("message", {}).get("tool_calls") or []
+        tool = calls[0]["function"]["name"] if calls else ""
+        args_json = (calls[0]["function"].get("arguments") if calls else "") or "{}"
 
     # The message representation is decided twice -- once as the scheduler's
     # budget-utilisation hint (`form`), and once here on the real payload. The
@@ -499,41 +754,93 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
             [(form, summary_budget, "planner", "executor", "instruction", args_json)])[0]
         form1 = form
     else:
-        asked = form if msg_mode == "guaranteed" else "auto"
+        asked = form if msg_mode == "guaranteed" else (
+            "auto_lossless" if msg_mode == "lossless" else "auto")
         msg1, c1, form1 = engine.codec2_batch(
             [(asked, summary_budget, "planner", "executor", "instruction",
               required, args_json)])[0]
 
+    if not real:
+        exec_sys = "ROLE: executor"
+    else:
+        exec_sys = GENERIC_EXECUTOR_SYS_V2 if mt_prompt == "v2" else GENERIC_EXECUTOR_SYS
     t0 = time.perf_counter()
-    r2 = call_model(urls["edge"], model, [{"role": "system", "content": "ROLE: executor"},
-                                          {"role": "user", "content": msg1}])
+    if real:
+        try:
+            r2 = call_model(urls["edge"], model,
+                            [{"role": "system", "content": exec_sys},
+                             {"role": "user", "content": msg1}])
+        except Exception as exc:  # noqa: BLE001 - recorded, not raised
+            return {"task_id": task["id"], "gold_tool": task["gold_tool"], "mode": mode,
+                    "net": net["name"], "route": dec["route"], "msg_form": form,
+                    "summary_budget": summary_budget, "msg_mode": msg_mode,
+                    "required_args": ",".join(required),
+                    "success": False, "tool_correct": tool == task["gold_tool"],
+                    "detail": f"executor call failed: {exc}", "error": str(exc),
+                    "prompt_tokens": tok, "completion_tokens": ctok,
+                    "tool_mode": tool_mode, "mt_prompt": "generic"}
+    else:
+        r2 = call_model(urls["edge"], model, [{"role": "system", "content": exec_sys},
+                                              {"role": "user", "content": msg1}])
     lat += (time.perf_counter() - t0) * 1000
     tok += (r2.get("usage") or {}).get("prompt_tokens", 0)
     ctok += (r2.get("usage") or {}).get("completion_tokens", 0)
-    exec_out = (r2.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    if real:
+        msg2_obj = (r2.get("choices") or [{}])[0].get("message") or {}
+        exec_out = msg2_obj.get("content") or ""
+        if not exec_out.strip() and msg2_obj.get("tool_calls"):
+            fn = msg2_obj["tool_calls"][0].get("function") or {}
+            exec_out = f"{fn.get('name', '')} {fn.get('arguments', '')}"
+    else:
+        exec_out = (r2.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    exec_args_ok = all(a in exec_out for a in required)
 
     if msg_mode == "legacy":
         msg2, c2 = engine.codec_batch(
             [(form, summary_budget, "executor", "verifier", "result", exec_out)])[0]
         form2 = form
     else:
-        asked = form if msg_mode == "guaranteed" else "auto"
+        asked = form if msg_mode == "guaranteed" else (
+            "auto_lossless" if msg_mode == "lossless" else "auto")
         msg2, c2, form2 = engine.codec2_batch(
             [(asked, summary_budget, "executor", "verifier", "result",
               required, exec_out)])[0]
 
-    verifier_sys = "ROLE: verifier\nREQUIRED_ARGS: " + ", ".join(task["required_args"])
+    if real:
+        vr = GENERIC_VERIFIER_SYS_V2 if mt_prompt == "v2" else GENERIC_VERIFIER_SYS
+        verifier_sys = vr + ", ".join(task["required_args"])
+    else:
+        verifier_sys = "ROLE: verifier\nREQUIRED_ARGS: " + ", ".join(task["required_args"])
     t0 = time.perf_counter()
-    r3 = call_model(urls["edge"], model, [{"role": "system", "content": verifier_sys},
-                                          {"role": "user", "content": msg2}])
+    if real:
+        try:
+            r3 = call_model(urls["edge"], model,
+                            [{"role": "system", "content": verifier_sys},
+                             {"role": "user", "content": msg2}])
+        except Exception as exc:  # noqa: BLE001 - recorded, not raised
+            return {"task_id": task["id"], "gold_tool": task["gold_tool"], "mode": mode,
+                    "net": net["name"], "route": dec["route"], "msg_form": form,
+                    "summary_budget": summary_budget, "msg_mode": msg_mode,
+                    "required_args": ",".join(required),
+                    "success": False, "tool_correct": tool == task["gold_tool"],
+                    "detail": f"verifier call failed: {exc}", "error": str(exc),
+                    "prompt_tokens": tok, "completion_tokens": ctok,
+                    "tool_mode": tool_mode, "mt_prompt": "generic",
+                    "exec_args_ok": exec_args_ok}
+    else:
+        r3 = call_model(urls["edge"], model, [{"role": "system", "content": verifier_sys},
+                                              {"role": "user", "content": msg2}])
     lat += (time.perf_counter() - t0) * 1000
     tok += (r3.get("usage") or {}).get("prompt_tokens", 0)
     ctok += (r3.get("usage") or {}).get("completion_tokens", 0)
     verdict = (r3.get("choices") or [{}])[0].get("message", {}).get("content") or ""
 
     tool_ok = tool == task["gold_tool"]
-    verified = "VERDICT: OK" in verdict
-    return {
+    if real:
+        verified = re.match(r"^\s*VERDICT:\s*OK\b", verdict.strip()) is not None
+    else:
+        verified = "VERDICT: OK" in verdict
+    out = {
         "task_id": task["id"], "gold_tool": task["gold_tool"], "mode": mode,
         "net": net["name"], "route": dec["route"], "msg_form": form,
         "summary_budget": summary_budget,
@@ -548,6 +855,23 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
         "success": bool(tool_ok and verified), "detail": verdict.strip()[:100],
         "engine_reason": dec["reason"], "error": "",
     }
+    if real:
+        # Attribution fields only exist on the real-model path, so the mock
+        # runs.csv keeps its historical header exactly. `msg2_has_args` is a
+        # deterministic check of what the verifier was actually shown, which
+        # separates a representation loss from a verifier mistake.
+        msg2_has_args = all(a in msg2 for a in required)
+        out.update({
+            "mt_prompt_version": mt_prompt,
+            "verified": verified,
+            "call_source_planner": cs1,
+            "mt_prompt": "generic",
+            "exec_args_ok": exec_args_ok,
+            "msg2_has_args": msg2_has_args,
+            "codec_lost": bool(exec_args_ok and not msg2_has_args),
+            "verify_false_neg": bool(msg2_has_args and not verified),
+        })
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -583,6 +907,16 @@ def main():
     ap.add_argument("--edge-url", default="http://127.0.0.1:8100/v1")
     ap.add_argument("--cloud-url", default="http://127.0.0.1:8100/v1")
     ap.add_argument("--model", default="mock-small-model")
+    # How the model is asked for a tool call. `native` uses the OpenAI `tools`
+    # channel; `prompt` asks for a JSON object in the message body; `auto`
+    # tries native and falls back to the JSON contract when the endpoint
+    # answers in prose (common for small local models).
+    # Default None so each path can pick its own default: single-step runs use
+    # `auto` (native tools with a JSON retry), multi-turn keeps `mock` unless
+    # the user opts into a real endpoint.
+    ap.add_argument("--tool-mode", default=None,
+                    help="native|prompt|auto|mock; single-step defaults to auto, "
+                         "multi-turn defaults to mock")
     ap.add_argument("--token-cap", type=int, default=8000)
     ap.add_argument("--cloud-cap", type=int, default=10)
     ap.add_argument("--modes", default="eager,budget")
@@ -611,6 +945,8 @@ def main():
     ap.add_argument("--pool", type=int, default=0,
                     help="restrict the tool pool to its first N tools (0 = all)")
     ap.add_argument("--limit", type=int, default=0, help="cap tasks per profile (0 = all)")
+    ap.add_argument("--tasks", default="en", choices=("en", "zh"),
+                    help="task set language; zh needs the engine's keyword field")
     ap.add_argument("--multiturn", action="store_true",
                     help="run the planner->executor->verifier loop so the message "
                          "representation decision becomes observable")
@@ -619,10 +955,14 @@ def main():
     # `guaranteed` keeps the scheduler's form but re-attaches required names;
     # `auto` lets the codec pick the cheapest form on the real payload.
     ap.add_argument("--msg-mode", default="legacy",
-                    help="legacy|guaranteed|auto (comma-separated; needs --multiturn)")
+                    help="legacy|guaranteed|auto|lossless (comma-separated; needs "
+                         "--multiturn). `lossless` never truncates -- use it when "
+                         "the next hop is a model, not a substring checker")
     # The character budget of the truncating `summary` form. Sweeping it turns
     # "summary is dominated" from a single observation into a regularity: the
     # claim is only interesting if it holds at every budget, not at one value.
+    ap.add_argument("--mt-prompt", default="v2",
+                    help="v1|v2 — real-model executor/verifier prompts (multi-turn)")
     ap.add_argument("--summary-budgets", default="40",
                     help="comma-separated character budgets for the summary form")
     ap.add_argument("--out", default=str(HERE / "results"))
@@ -640,12 +980,14 @@ def main():
     ks = [int(k) for k in args.ks.split(",") if k.strip()]
     budgets = [int(b) for b in args.summary_budgets.split(",") if b.strip()]
     msg_modes = [m.strip() for m in args.msg_mode.split(",") if m.strip()]
-    bad_modes = [m for m in msg_modes if m not in ("legacy", "guaranteed", "auto")]
+    bad_modes = [m for m in msg_modes
+                 if m not in ("legacy", "guaranteed", "auto", "lossless")]
     if bad_modes:
-        ap.error(f"unknown --msg-mode {bad_modes}; choose legacy|guaranteed|auto")
+        ap.error(f"unknown --msg-mode {bad_modes}; choose legacy|guaranteed|auto|lossless")
     if any(m != "legacy" for m in msg_modes) and not args.multiturn:
         ap.error("--msg-mode guaranteed/auto only applies with --multiturn")
-    tasks = TASKS[: args.limit] if args.limit else TASKS
+    task_set = TASKS_ZH if args.tasks == "zh" else TASKS
+    tasks = task_set[: args.limit] if args.limit else task_set
 
     records = []
     for mode in modes:
@@ -677,10 +1019,13 @@ def main():
                                     continue
                                 if args.multiturn:
                                     rec = run_multiturn(task, mode, engine, dec, urls,
-                                                        args.model, net, sb, mm)
+                                                        args.model, net, sb, mm,
+                                                        tool_mode=args.tool_mode or "mock",
+                                                        mt_prompt=args.mt_prompt)
                                 else:
                                     rec = run_once(task, mode, engine, dec, urls,
-                                                   args.model, net, budget)
+                                                   args.model, net, budget,
+                                                   tool_mode=args.tool_mode or "auto")
                                 rec["budget_util"] = util
                                 rec["top_k"] = top_k
                                 rec["summary_budget"] = sb
