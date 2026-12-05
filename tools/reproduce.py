@@ -260,6 +260,35 @@ SUITES = [
         "runs": 180,
     },
     {
+        "out": "results_realmodel_mt_7b_v2prompt",
+        "why": "§10.6 (docs/18) — 7B with verifier prompt v2; false negatives drop "
+               "to zero.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45, 0.85], "top_k": [-50],
+                   "msg_mode": ["lossless"]},
+        "runs": 60,
+    },
+    {
+        "out": "results_realmodel_mt_3b_v1prompt",
+        "why": "§10.6 (docs/18) — 3B with verifier prompt v1 (control).",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45, 0.85], "top_k": [-50],
+                   "msg_mode": ["lossless"]},
+        "runs": 60,
+    },
+    {
+        "out": "results_realmodel_mt_3b_v2prompt",
+        "why": "§10.6 (docs/18) — 3B with verifier prompt v2; still fails, which "
+               "localises the problem to model capability rather than wording.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45, 0.85], "top_k": [-50],
+                   "msg_mode": ["lossless"]},
+        "runs": 60,
+    },
+    {
         "out": "results",
         "why": "SUPERSEDED — the original five-tool run, produced before the "
                "retrieval normalisation fix. Kept as the record of that defect, "

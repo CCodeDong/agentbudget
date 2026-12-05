@@ -293,6 +293,36 @@
       "runs_csv_sha256_16": "240a91c42e796fb2"
     },
     {
+      "out": "results_realmodel_mt_7b_v2prompt",
+      "why": "§10.6 (docs/18) — 7B with verifier prompt v2; false negatives drop to zero.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 60,
+      "runs_csv_sha256_16": "165a265b4b0a86d8"
+    },
+    {
+      "out": "results_realmodel_mt_3b_v1prompt",
+      "why": "§10.6 (docs/18) — 3B with verifier prompt v1 (control).",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 60,
+      "runs_csv_sha256_16": "c97a373fa48eb45a"
+    },
+    {
+      "out": "results_realmodel_mt_3b_v2prompt",
+      "why": "§10.6 (docs/18) — 3B with verifier prompt v2; still fails, which localises the problem to model capability rather than wording.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 60,
+      "runs_csv_sha256_16": "b692024efdfd6f99"
+    },
+    {
       "out": "results",
       "why": "SUPERSEDED — the original five-tool run, produced before the retrieval normalisation fix. Kept as the record of that defect, but it must never be compared against results_pool15_fixed.",
       "args": null,
@@ -351,5 +381,5 @@
       "sha256_16": "35e20d7f16215e18"
     }
   ],
-  "total_runs": 153630
+  "total_runs": 153810
 }

@@ -594,9 +594,35 @@ GENERIC_VERIFIER_SYS = (
     "'VERDICT: FAIL missing=<comma-separated missing names>'.\nREQUIRED_ARGS: "
 )
 
+# Prompt v2. The v1 verifier prompt left 1/30 false negatives on 7B and was
+# unusable on 3B; both models read the checklist more reliably when told how
+# to search (case-insensitive, anywhere in the message, no value checking) and
+# when the answer format is pinned to the first line.
+GENERIC_EXECUTOR_SYS_V2 = (
+    "You are the executor in a three-agent mobile assistant chain.\n"
+    "The user message is an instruction that contains a tool call with its "
+    "parameters.\n"
+    "Reply on one line, exactly:\n"
+    "EXECUTED: <tool name> {<all parameters as a JSON object>}\n"
+    "Copy every parameter name and value verbatim; never omit, rename or "
+    "summarise a parameter."
+)
+
+GENERIC_VERIFIER_SYS_V2 = (
+    "You are the verifier in a three-agent mobile assistant chain.\n"
+    "You receive one message. Below is a list of required argument names.\n"
+    "Task: for EACH required name, check whether that exact name appears "
+    "anywhere in the message (case-insensitive; it may be inside JSON, after "
+    "a comma, or in a REQ: header). Do not judge the values, only the names.\n"
+    "If every name is present, your first line must be exactly: VERDICT: OK\n"
+    "If any name is absent, your first line must be exactly: "
+    "VERDICT: FAIL missing=<comma-separated absent names>\n"
+    "Do not write anything before the verdict line.\nREQUIRED_ARGS: "
+)
+
 
 def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
-                  msg_mode="legacy", tool_mode="mock"):
+                  msg_mode="legacy", tool_mode="mock", mt_prompt="v2"):
     # `tool_mode == "mock"` is the historical path and must stay byte-identical:
     # no `tools` field, the original ROLE prompts, and the original parsing.
     real = tool_mode != "mock"
@@ -669,7 +695,10 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
             [(asked, summary_budget, "planner", "executor", "instruction",
               required, args_json)])[0]
 
-    exec_sys = GENERIC_EXECUTOR_SYS if real else "ROLE: executor"
+    if not real:
+        exec_sys = "ROLE: executor"
+    else:
+        exec_sys = GENERIC_EXECUTOR_SYS_V2 if mt_prompt == "v2" else GENERIC_EXECUTOR_SYS
     t0 = time.perf_counter()
     if real:
         try:
@@ -713,7 +742,8 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
               required, exec_out)])[0]
 
     if real:
-        verifier_sys = GENERIC_VERIFIER_SYS + ", ".join(task["required_args"])
+        vr = GENERIC_VERIFIER_SYS_V2 if mt_prompt == "v2" else GENERIC_VERIFIER_SYS
+        verifier_sys = vr + ", ".join(task["required_args"])
     else:
         verifier_sys = "ROLE: verifier\nREQUIRED_ARGS: " + ", ".join(task["required_args"])
     t0 = time.perf_counter()
@@ -767,6 +797,7 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
         # separates a representation loss from a verifier mistake.
         msg2_has_args = all(a in msg2 for a in required)
         out.update({
+            "mt_prompt_version": mt_prompt,
             "verified": verified,
             "call_source_planner": cs1,
             "mt_prompt": "generic",
@@ -863,6 +894,8 @@ def main():
     # The character budget of the truncating `summary` form. Sweeping it turns
     # "summary is dominated" from a single observation into a regularity: the
     # claim is only interesting if it holds at every budget, not at one value.
+    ap.add_argument("--mt-prompt", default="v2",
+                    help="v1|v2 — real-model executor/verifier prompts (multi-turn)")
     ap.add_argument("--summary-budgets", default="40",
                     help="comma-separated character budgets for the summary form")
     ap.add_argument("--out", default=str(HERE / "results"))
@@ -919,7 +952,8 @@ def main():
                                 if args.multiturn:
                                     rec = run_multiturn(task, mode, engine, dec, urls,
                                                         args.model, net, sb, mm,
-                                                        tool_mode=args.tool_mode or "mock")
+                                                        tool_mode=args.tool_mode or "mock",
+                                                        mt_prompt=args.mt_prompt)
                                 else:
                                     rec = run_once(task, mode, engine, dec, urls,
                                                    args.model, net, budget,
