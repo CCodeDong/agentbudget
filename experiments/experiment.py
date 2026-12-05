@@ -173,6 +173,71 @@ def _tasks():
 TASKS = _tasks()
 
 
+def _tasks_zh():
+    """The same five gold tools and arguments, phrased in Chinese.
+
+    Words are space-separated because the engine's lexical matcher splits on
+    spaces (see docs/20). The gold tool, required arguments and difficulty are
+    identical to the English set, so the two runs are comparable per task.
+    """
+    out = []
+    specs = [
+        ("calendar.create", ["title", "start"], "hard", [
+            "在 日历 上 安排 一个 会议 标题 设计 评审 开始 明天 三点",
+            "创建 一个 日程 标题 站会 开始 每个 工作日 早上",
+            "把 会议 加到 日历 标题 客户 电话 开始 十点",
+            "安排 日程 标题 项目 启动 开始 周五",
+            "日历 里 新建 会议 标题 看牙 开始 下周二",
+            "帮我 创建 一个 日程 会议 标题 学术 报告 开始 下午",
+        ]),
+        ("contact.lookup", ["name"], "easy", [
+            "在 通讯录 里 查 联系人 名字 李伟",
+            "找 联系人 名字 张老师",
+            "查 联系人 电话 供应商 的 那位",
+            "在 通讯录 搜索 联系人 名字 助教",
+            "查 一下 联系人 名字 王芳",
+            "从 昨天的 会议 邀请 里 找 联系人 名字",
+        ]),
+        ("file.search", ["query", "limit"], "medium", [
+            "搜索 文件 关键字 季度 报告 草稿 数量 十",
+            "查找 文档 预算 表格 数量 五",
+            "搜索 文件 里 上周 的 课件 数量 十",
+            "查找 资料 文献 综述 数量 三",
+            "搜索 文件 实验 日志 数量 十",
+            "查找 文件 项目 方案 修订 数量 五",
+        ]),
+        ("notice.send", ["text"], "easy", [
+            "发 一个 通知 内容 截止 日期 快到了",
+            "发 通知 内容 编译 完成",
+            "发 一个 提醒 通知 内容 会议 链接",
+            "发 通知 内容 电量 低",
+            "发 提醒 通知 内容 记得 交 作业",
+            "发 一个 通知 内容 下载 完成",
+        ]),
+        ("web.search", ["query", "limit"], "medium", [
+            "网页 搜索 最新 智能体 框架 新闻 数量 十",
+            "网上 搜索 明天 天气 预报 数量 五",
+            "网页 搜索 那个 接口 文档 数量 三",
+            "网上 查找 新 版本 发布 说明 数量 五",
+            "网页 搜索 端侧 推理 论文 数量 十",
+            "网上 搜索 去 会议 的 火车 时刻 数量 五",
+        ]),
+    ]
+    for gold, req, diff, utterances in specs:
+        for i, u in enumerate(utterances):
+            out.append({
+                "id": f"{gold}#zh{i}",
+                "utterance": u,
+                "gold_tool": gold,
+                "required_args": req,
+                "difficulty": {"easy": 0.2, "medium": 0.5, "hard": 0.8}[diff],
+            })
+    return out
+
+
+TASKS_ZH = _tasks_zh()
+
+
 # ---------------------------------------------------------------------------
 # Network profiles
 # ---------------------------------------------------------------------------
@@ -880,6 +945,8 @@ def main():
     ap.add_argument("--pool", type=int, default=0,
                     help="restrict the tool pool to its first N tools (0 = all)")
     ap.add_argument("--limit", type=int, default=0, help="cap tasks per profile (0 = all)")
+    ap.add_argument("--tasks", default="en", choices=("en", "zh"),
+                    help="task set language; zh needs the engine's keyword field")
     ap.add_argument("--multiturn", action="store_true",
                     help="run the planner->executor->verifier loop so the message "
                          "representation decision becomes observable")
@@ -919,7 +986,8 @@ def main():
         ap.error(f"unknown --msg-mode {bad_modes}; choose legacy|guaranteed|auto|lossless")
     if any(m != "legacy" for m in msg_modes) and not args.multiturn:
         ap.error("--msg-mode guaranteed/auto only applies with --multiturn")
-    tasks = TASKS[: args.limit] if args.limit else TASKS
+    task_set = TASKS_ZH if args.tasks == "zh" else TASKS
+    tasks = task_set[: args.limit] if args.limit else task_set
 
     records = []
     for mode in modes:

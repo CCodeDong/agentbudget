@@ -113,39 +113,39 @@ func schemaFor(name: String, desc: String, params: Array<String>): String {
 func defaultPool(): ToolPool {
     let pool = ToolPool()
     pool.add(ToolSpec("calendar.create", "create a calendar event", ["title", "start"],
-        schemaFor("calendar.create", "create a calendar event", ["title", "start"])))
+        schemaFor("calendar.create", "create a calendar event", ["title", "start"]), "日历 日程 会议 安排 提醒"))
     pool.add(ToolSpec("contact.lookup", "look up a contact by name", ["name"],
-        schemaFor("contact.lookup", "look up a contact by name", ["name"])))
+        schemaFor("contact.lookup", "look up a contact by name", ["name"]), "联系人 通讯录 查人 电话"))
     pool.add(ToolSpec("file.search", "search files by keyword", ["query", "limit"],
-        schemaFor("file.search", "search files by keyword", ["query", "limit"])))
+        schemaFor("file.search", "search files by keyword", ["query", "limit"]), "文件 搜索 查找 文档 资料"))
     pool.add(ToolSpec("notice.send", "send a notification", ["text"],
-        schemaFor("notice.send", "send a notification", ["text"])))
+        schemaFor("notice.send", "send a notification", ["text"]), "通知 提醒 消息"))
     pool.add(ToolSpec("web.search", "search the web", ["query", "limit"],
-        schemaFor("web.search", "search the web", ["query", "limit"])))
+        schemaFor("web.search", "search the web", ["query", "limit"]), "网页 搜索 网络 网上 查"))
     // Distractor tools. A five-tool pool makes top-k retrieval trivially
     // correct, which hides the cost side of context compression entirely.
     // These are plausible mobile capabilities chosen so that several of them
     // genuinely compete with the gold tools on lexical grounds.
     pool.add(ToolSpec("sms.send", "send a text message", ["to", "body"],
-        schemaFor("sms.send", "send a text message", ["to", "body"])))
+        schemaFor("sms.send", "send a text message", ["to", "body"]), "短信 发送 消息 手机"))
     pool.add(ToolSpec("email.compose", "compose an email", ["to", "subject", "body"],
-        schemaFor("email.compose", "compose an email", ["to", "subject", "body"])))
+        schemaFor("email.compose", "compose an email", ["to", "subject", "body"]), "邮件 邮箱 写信 发送"))
     pool.add(ToolSpec("music.play", "play music by name", ["track"],
-        schemaFor("music.play", "play music by name", ["track"])))
+        schemaFor("music.play", "play music by name", ["track"]), "音乐 播放 歌曲"))
     pool.add(ToolSpec("map.navigate", "navigate to a destination", ["place"],
-        schemaFor("map.navigate", "navigate to a destination", ["place"])))
+        schemaFor("map.navigate", "navigate to a destination", ["place"]), "导航 地图 路线"))
     pool.add(ToolSpec("timer.set", "set a countdown timer", ["minutes"],
-        schemaFor("timer.set", "set a countdown timer", ["minutes"])))
+        schemaFor("timer.set", "set a countdown timer", ["minutes"]), "计时器 倒计时 定时 分钟"))
     pool.add(ToolSpec("alarm.create", "create an alarm", ["time"],
-        schemaFor("alarm.create", "create an alarm", ["time"])))
+        schemaFor("alarm.create", "create an alarm", ["time"]), "闹钟 提醒 定时"))
     pool.add(ToolSpec("weather.query", "query the weather forecast", ["city"],
-        schemaFor("weather.query", "query the weather forecast", ["city"])))
+        schemaFor("weather.query", "query the weather forecast", ["city"]), "天气 气温 预报"))
     pool.add(ToolSpec("translate.text", "translate text", ["text", "target"],
-        schemaFor("translate.text", "translate text", ["text", "target"])))
+        schemaFor("translate.text", "translate text", ["text", "target"]), "翻译 中文 英文"))
     pool.add(ToolSpec("clipboard.read", "read the clipboard", [],
-        schemaFor("clipboard.read", "read the clipboard", [])))
+        schemaFor("clipboard.read", "read the clipboard", []), "剪贴板 复制 粘贴"))
     pool.add(ToolSpec("battery.status", "report battery status", [],
-        schemaFor("battery.status", "report battery status", [])))
+        schemaFor("battery.status", "report battery status", []), "电池 电量 续航"))
     return pool
 }
 

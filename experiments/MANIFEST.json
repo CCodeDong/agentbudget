@@ -323,6 +323,26 @@
       "runs_csv_sha256_16": "b692024efdfd6f99"
     },
     {
+      "out": "results_realmodel_zh",
+      "why": "§20 (docs/20) — the Chinese task set against Qwen2.5-7B.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 60,
+      "runs_csv_sha256_16": "3f5c328f004233a2"
+    },
+    {
+      "out": "results_realmodel_zh_3b",
+      "why": "§20 (docs/20) — the Chinese task set against Qwen2.5-3B.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 60,
+      "runs_csv_sha256_16": "a1804a8d3e73726b"
+    },
+    {
       "out": "results",
       "why": "SUPERSEDED — the original five-tool run, produced before the retrieval normalisation fix. Kept as the record of that defect, but it must never be compared against results_pool15_fixed.",
       "args": null,
@@ -381,5 +401,5 @@
       "sha256_16": "35e20d7f16215e18"
     }
   ],
-  "total_runs": 153810
+  "total_runs": 153930
 }

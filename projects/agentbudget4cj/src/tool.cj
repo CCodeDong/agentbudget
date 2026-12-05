@@ -18,6 +18,36 @@ public struct ToolSpec {
     private let descLower: String
     private let paramLower: String
 
+    // Scoring-only keywords (e.g. Chinese terms for an English description).
+    //
+    // Deliberately excluded from `oneLine`, `paramNames` and `fullSchema`: the
+    // rendered context and every token cost stay exactly as before, so all the
+    // English experiments remain comparable. Only the lexical matcher sees it.
+    private let keywordsLower: String
+
+    public init(name: String, oneLine: String, paramNames: Array<String>, fullSchema: String,
+        keywords: String) {
+        this.name = name
+        this.oneLine = oneLine
+        this.paramNames = paramNames
+        this.fullSchema = fullSchema
+        this.nameLower = name.toAsciiLower()
+        this.descLower = oneLine.toAsciiLower()
+        this.keywordsLower = keywords.toAsciiLower()
+        let sb = StringBuilder()
+        for (p in paramNames) {
+            sb.append(" ")
+            sb.append(p.toAsciiLower())
+        }
+        this.paramLower = sb.toString()
+    }
+
+    /**
+     * Four-argument form for callers with no extra keywords.
+     *
+     * Cangjie has no default parameter values, so this overload keeps every
+     * existing construction site (tests, benchmarks) unchanged.
+     */
     public init(name: String, oneLine: String, paramNames: Array<String>, fullSchema: String) {
         this.name = name
         this.oneLine = oneLine
@@ -25,6 +55,7 @@ public struct ToolSpec {
         this.fullSchema = fullSchema
         this.nameLower = name.toAsciiLower()
         this.descLower = oneLine.toAsciiLower()
+        this.keywordsLower = ""
         let sb = StringBuilder()
         for (p in paramNames) {
             sb.append(" ")
@@ -35,6 +66,10 @@ public struct ToolSpec {
 
     public func getParamLower(): String {
         return this.paramLower
+    }
+
+    public func getKeywordsLower(): String {
+        return this.keywordsLower
     }
 
     public func getNameLower(): String {
@@ -204,6 +239,11 @@ public class ToolPool {
         }
         for (word in words) {
             if (t.getDescLower().contains(word)) {
+                s += 3
+            }
+            // Same weight as the description: a keyword is an alternative way
+            // of naming the same capability, not weaker evidence.
+            if (t.getKeywordsLower().contains(word)) {
                 s += 3
             }
             if (t.getParamLower().contains(word)) {

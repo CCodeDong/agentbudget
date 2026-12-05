@@ -289,6 +289,22 @@ SUITES = [
         "runs": 60,
     },
     {
+        "out": "results_realmodel_zh",
+        "why": "§20 (docs/20) — the Chinese task set against Qwen2.5-7B.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.55, 0.85], "top_k": [-50]},
+        "runs": 60,
+    },
+    {
+        "out": "results_realmodel_zh_3b",
+        "why": "§20 (docs/20) — the Chinese task set against Qwen2.5-3B.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.55, 0.85], "top_k": [-50]},
+        "runs": 60,
+    },
+    {
         "out": "results",
         "why": "SUPERSEDED — the original five-tool run, produced before the "
                "retrieval normalisation fix. Kept as the record of that defect, "
