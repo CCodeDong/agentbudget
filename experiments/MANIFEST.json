@@ -343,6 +343,16 @@
       "runs_csv_sha256_16": "a1804a8d3e73726b"
     },
     {
+      "out": "results_realmodel_mt_budget",
+      "why": "§21 (docs/21) — 7B multi-turn with budget-aware rendering (codec3).",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 60,
+      "runs_csv_sha256_16": "40c1219c57cdf65b"
+    },
+    {
       "out": "results",
       "why": "SUPERSEDED — the original five-tool run, produced before the retrieval normalisation fix. Kept as the record of that defect, but it must never be compared against results_pool15_fixed.",
       "args": null,
@@ -401,5 +411,5 @@
       "sha256_16": "35e20d7f16215e18"
     }
   ],
-  "total_runs": 153930
+  "total_runs": 153990
 }

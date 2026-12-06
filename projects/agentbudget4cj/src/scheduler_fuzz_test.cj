@@ -247,6 +247,118 @@ public func testFixedKLargerThanPoolIsClampedInReport() {
     @Expect(p.toolReason, "two-stage-top" + pool.size().toString())
 }
 
+// ---------------------------------------------------------------------------
+// Opt-in policies (docs/21): tie-breaking, low-signal widening, elbow k,
+// budget squeeze. Every flag defaults to off; these tests pin both sides.
+// ---------------------------------------------------------------------------
+
+func policyPool(): ToolPool {
+    let pool = ToolPool()
+    // Expensive and cheap schemas with identical retrieval evidence.
+    let big = "{\"name\":\"eta.tool\",\"description\":\"widget handler " +
+        "with a deliberately verbose description that inflates the schema " +
+        "so the token cost differs\",\"inputSchema\":{\"type\":\"object\"}}"
+    let small = "{\"name\":\"zeta.tool\",\"description\":\"widget handler\"," +
+        "\"inputSchema\":{\"type\":\"object\"}}"
+    pool.add(ToolSpec("eta.tool", "widget handler", [], big))
+    pool.add(ToolSpec("zeta.tool", "widget handler", [], small))
+    return pool
+}
+
+@Test
+public func testTieBreakOffKeepsPoolOrder() {
+    let pool = policyPool()
+    let picked = pool.selectTopK("widget", 1)
+    @Expect(picked[0].name, "eta.tool")
+}
+
+@Test
+public func testTieBreakOnPrefersCheaperSchema() {
+    let pool = policyPool()
+    pool.setTieBreak(true)
+    let picked = pool.selectTopK("widget", 1)
+    @Expect(picked[0].name, "zeta.tool")
+}
+
+func widePool(n: Int64): ToolPool {
+    let pool = ToolPool()
+    var i: Int64 = 0
+    while (i < n) {
+        pool.add(ToolSpec("tool" + i.toString() + ".any", "unrelated capability " + i.toString(),
+            [], "{\"name\":\"tool" + i.toString() + "\"}"))
+        i += 1
+    }
+    return pool
+}
+
+@Test
+public func testLowSignalWidensOnlyWhenFlaggedAndBudgetAllows() {
+    let pool = widePool(10)
+    let net = NetState(NetTier.Wifi, 20, false, true)
+    let wideLedger = Ledger(Budget(8000, 60000, 10, 50000))
+    wideLedger.charge(4400, 0, 0, 0) // pressure, so the eager shortcut is closed
+    let tight = Ledger(Budget(40, 60000, 10, 50000))
+    tight.charge(20, 0, 0, 0)
+
+    let plain = BudgetScheduler(-50).plan("zzz qqq", 0.5, pool, net, wideLedger)
+    @Expect(plain.kUsed, 5)
+
+    let s = BudgetScheduler(-50)
+    s.setLowSignalMode(true)
+    let wide = s.plan("zzz qqq", 0.5, pool, net, wideLedger)
+    @Expect(wide.kUsed, 8)
+    @Expect(wide.toolReason.contains("low-signal"), true)
+
+    // Not enough headroom for the full pool: keep the old fallback.
+    let s2 = BudgetScheduler(-50)
+    s2.setLowSignalMode(true)
+    let small = s2.plan("zzz qqq", 0.5, pool, net, tight)
+    @Expect(small.kUsed, 5)
+}
+
+@Test
+public func testElbowCutsAtTheLargestGap() {
+    let pool = ToolPool()
+    pool.add(ToolSpec("a.tool", "alpha beta helper", [], "{}"))
+    pool.add(ToolSpec("b.tool", "alpha beta helper", [], "{}"))
+    pool.add(ToolSpec("c.tool", "nothing here", ["alpha"], "{}"))
+    pool.add(ToolSpec("d.tool", "nothing here", ["beta"], "{}"))
+    let net = NetState(NetTier.Wifi, 20, false, true)
+    let l = Ledger(Budget(8000, 60000, 10, 50000))
+    l.charge(4800, 0, 0, 0)
+
+    let alphaRule = BudgetScheduler(-50).plan("alpha beta", 0.5, pool, net, l)
+    @Expect(alphaRule.kUsed, 2) // top=6, threshold=3, both a and b qualify
+
+    let s = BudgetScheduler(-50)
+    s.setElbowMode(true)
+    let elbow = s.plan("alpha beta", 0.5, pool, net, l)
+    @Expect(elbow.kUsed, 2) // identical here: the gap is between 6 and 1
+}
+
+@Test
+public func testSqueezeDropsSchemasToFitTheMessageReserve() {
+    let pool = widePool(8)
+    let net = NetState(NetTier.Wifi, 20, false, true)
+    // Every tool scores 0, so without the flag this is the k=5 fallback; the
+    // tight ledger cannot hold five schemas plus a message.
+    let l = Ledger(Budget(200, 60000, 10, 50000))
+    l.charge(120, 0, 0, 0)
+    let s = BudgetScheduler(-50)
+    s.setSqueezeMode(true)
+    let p = s.plan("zzz qqq", 0.5, pool, net, l)
+    @Expect(p.kUsed < 5, true)
+    @Expect(p.toolReason.contains("squeezed"), true)
+}
+
+@Test
+public func testPolicyFlagParsing() {
+    @Expect(hasFlag("tie,lowsignal", "tie"), true)
+    @Expect(hasFlag("tie, lowsignal", "lowsignal"), true)
+    @Expect(hasFlag("", "tie"), false)
+    @Expect(hasFlag("elbow", "tie"), false)
+}
+
 @Test
 public func testExtremeQueriesDoNotCrash() {
     let pool = samplePool()

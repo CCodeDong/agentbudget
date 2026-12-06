@@ -305,6 +305,15 @@ SUITES = [
         "runs": 60,
     },
     {
+        "out": "results_realmodel_mt_budget",
+        "why": "§21 (docs/21) — 7B multi-turn with budget-aware rendering (codec3).",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45, 0.85], "top_k": [-50],
+                   "msg_mode": ["budget"]},
+        "runs": 60,
+    },
+    {
         "out": "results",
         "why": "SUPERSEDED — the original five-tool run, produced before the "
                "retrieval normalisation fix. Kept as the record of that defect, "

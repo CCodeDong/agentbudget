@@ -155,12 +155,17 @@ public class Codec {
      * across the whole budget range stay honest.
      */
     public func encodeRequired(m: AgentMsg, form: MsgForm, required: ArrayList<String>): String {
+        return this.encodeWithBudget(m, form, required, this.summaryCharBudget)
+    }
+
+    private func encodeWithBudget(m: AgentMsg, form: MsgForm, required: ArrayList<String>,
+        budget: Int64): String {
         match (form) {
             case Natural =>
                 "Agent " + m.from + " is sending the following " + m.intent +
                 " to agent " + m.to + ": " + m.payload
             case Summary =>
-                let truncated = truncateRunes(m.payload, this.summaryCharBudget)
+                let truncated = truncateRunes(m.payload, budget)
                 let risk = atRiskRequired(m.payload, truncated, required)
                 var head = ""
                 if (risk.size > 0) {
@@ -170,6 +175,44 @@ public class Codec {
             case Structured =>
                 m.from + "|" + m.to + "|" + m.intent + "|" + m.payload
         }
+    }
+
+    /**
+     * Cheapest rendering that fits `tokensLeft`, preferring lossless.
+     *
+     * The fixed 40-character budget ignores how much context is actually left,
+     * so a session with plenty of headroom still truncates. Here the lossless
+     * form is used whenever it fits; otherwise the truncation budget is chosen
+     * by binary-searching the largest prefix whose cost still fits, with the
+     * required-name header kept outside that budget.
+     *
+     * `tokensLeft <= 0` means "unknown": fall back to the lossless choice so the
+     * caller never gets a silently over-budget message.
+     */
+    public func chooseWithin(m: AgentMsg, required: ArrayList<String>, tokensLeft: Int64): CodecChoice {
+        let lossless = this.chooseLossless(m, required)
+        if (tokensLeft <= 0 || lossless.cost <= tokensLeft) {
+            return lossless
+        }
+        let n = Int64(m.payload.toRuneArray().size)
+        var lo: Int64 = 1
+        var hi: Int64 = n
+        var bestBudget: Int64 = 0
+        while (lo <= hi) {
+            let mid = (lo + hi) / 2
+            let cost = estimateTokens(this.encodeWithBudget(m, MsgForm.Summary, required, mid))
+            if (cost <= tokensLeft) {
+                bestBudget = mid
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+        if (bestBudget <= 0) {
+            bestBudget = 1
+        }
+        let text = this.encodeWithBudget(m, MsgForm.Summary, required, bestBudget)
+        return CodecChoice(text, estimateTokens(text), MsgForm.Summary)
     }
 
     /** Estimated token cost of a message under a given form. */
