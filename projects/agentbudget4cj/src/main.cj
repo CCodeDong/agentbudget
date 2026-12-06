@@ -149,7 +149,28 @@ func defaultPool(): ToolPool {
     return pool
 }
 
+// Opt-in policy switches. Empty means "historical behaviour", which is what
+// every recorded experiment used; the flags only exist to evaluate the
+// optimisations in docs/21.
+func hasFlag(policy: String, flag: String): Bool {
+    for (p in policy.split(",")) {
+        if (p.trimAscii() == flag) {
+            return true
+        }
+    }
+    return false
+}
+
+func applyPoolPolicy(pool: ToolPool, policy: String): Unit {
+    pool.setTieBreak(hasFlag(policy, "tie"))
+}
+
 func planLine(line: String, pool: ToolPool, tokenNoisePct: Int64, tokenNoiseSeed: Int64): String {
+    return planLineWithPolicy(line, pool, tokenNoisePct, tokenNoiseSeed, "")
+}
+
+func planLineWithPolicy(line: String, pool: ToolPool, tokenNoisePct: Int64,
+    tokenNoiseSeed: Int64, policy: String): String {
     // Normalise every whitespace form we might receive, including the CR that a
     // Windows pipeline appends. `trimAscii` alone does not remove CR.
     let flat = line.replace("\r", " ").replace("\n", " ").replace("\t", " ")
@@ -221,6 +242,9 @@ func planLine(line: String, pool: ToolPool, tokenNoisePct: Int64, tokenNoiseSeed
 
     let budgetScheduler = BudgetScheduler(topK)
     budgetScheduler.setTokenNoise(tokenNoisePct, tokenNoiseSeed)
+    budgetScheduler.setLowSignalMode(hasFlag(policy, "lowsignal"))
+    budgetScheduler.setElbowMode(hasFlag(policy, "elbow"))
+    budgetScheduler.setSqueezeMode(hasFlag(policy, "squeeze"))
     var s: Scheduler = budgetScheduler
     if (mode == "eager") {
         s = EagerScheduler()
@@ -332,6 +356,69 @@ func parseRequired(csv: String): ArrayList<String> {
     return out
 }
 
+// Budget-aware rendering: like `codec2`, plus the remaining token budget.
+//
+//   request  codec3|<form>|<budget>|<from>|<to>|<intent>|<reqcsv>|<tokleft>|<payload...>
+//              form    natural|summary|structured|auto|auto_lossless
+//              tokleft remaining tokens for this hop; <=0 means unknown
+//
+// `auto` here is budget-aware: it uses the lossless form whenever it fits and
+// otherwise binary-searches the largest truncation that still fits, keeping the
+// required-name header outside that budget (docs/21).
+func codec3Line(line: String): String {
+    let f = line.split("|")
+    if (9 > f.size) {
+        return "error\tcodec3 needs codec3|form|budget|from|to|intent|reqcsv|tokleft|payload"
+    }
+    var budget: Int64 = 40
+    try {
+        budget = Int64.parse(f[2])
+    } catch (e: Exception) {
+        return "error\tbad budget [" + f[2] + "]"
+    }
+    if (budget < 1) {
+        budget = 1
+    }
+    var tokLeft: Int64 = 0
+    try {
+        tokLeft = Int64.parse(f[7])
+    } catch (e: Exception) {
+        return "error\tbad tokleft [" + f[7] + "]"
+    }
+
+    var payload = ""
+    var i: Int64 = 8
+    while (f.size > i) {
+        if (payload.size > 0) {
+            payload += "|"
+        }
+        payload += f[i]
+        i += 1
+    }
+
+    let codec = Codec(budget)
+    let m = AgentMsg(f[3], f[4], f[5], payload)
+    let required = parseRequired(f[6])
+
+    if (f[1] == "auto") {
+        let choice = codec.chooseWithin(m, required, tokLeft)
+        return choice.rendered + "\t" + choice.cost.toString() + "\t" + msgFormLabel(choice.form)
+    }
+    if (f[1] == "auto_lossless") {
+        let choice = codec.chooseLossless(m, required)
+        return choice.rendered + "\t" + choice.cost.toString() + "\t" + msgFormLabel(choice.form)
+    }
+    var form = MsgForm.Natural
+    match (f[1]) {
+        case "natural" => form = MsgForm.Natural
+        case "summary" => form = MsgForm.Summary
+        case "structured" => form = MsgForm.Structured
+        case _ => return "error\tunknown form [" + f[1] + "]"
+    }
+    let text = codec.encodeRequired(m, form, required)
+    return text + "\t" + estimateTokens(text).toString() + "\t" + msgFormLabel(form)
+}
+
 func codec2Line(line: String): String {
     let f = line.split("|")
     if (8 > f.size) {
@@ -416,6 +503,7 @@ main(): Int64 {
     var scoreSeed: Int64 = 0
     var tokenPct: Int64 = 0
     var tokenSeed: Int64 = 0
+    var policy = ""
     var running = true
     while (running) {
         match (Console.stdIn.readln()) {
@@ -426,7 +514,9 @@ main(): Int64 {
                         running = false
                     } else {
                         let head = flat.split("|")
-                        if (head[0] == "codec2") {
+                        if (head[0] == "codec3") {
+                            println(codec3Line(flat))
+                        } else if (head[0] == "codec2") {
                             println(codec2Line(flat))
                         } else if (head.size >= 7 && head[0] == "codec") {
                             println(codecLine(flat))
@@ -442,6 +532,7 @@ main(): Int64 {
                             }
                             pool = poolWithLimit(n)
                             pool.setNoise(scorePct, scoreSeed)
+                            applyPoolPolicy(pool, policy)
                             println("ok\tpool=" + pool.size().toString())
                         } else if (head.size == 3 && head[0] == "noise") {
                             // Deterministic retrieval-score error for the
@@ -466,8 +557,14 @@ main(): Int64 {
                                 tokenSeed = 0
                             }
                             println("ok\ttnoise=" + tokenPct.toString())
+                        } else if (head.size == 2 && head[0] == "policy") {
+                            // Opt-in algorithm flags: tie,lowsignal,elbow,squeeze.
+                            // Empty (policy|) restores the historical path.
+                            policy = head[1]
+                            applyPoolPolicy(pool, policy)
+                            println("ok\tpolicy=" + policy)
                         } else {
-                            println(planLine(flat, pool, tokenPct, tokenSeed))
+                            println(planLineWithPolicy(flat, pool, tokenPct, tokenSeed, policy))
                         }
                     }
                 }

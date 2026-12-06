@@ -238,6 +238,93 @@ def _tasks_zh():
 TASKS_ZH = _tasks_zh()
 
 
+def _tasks_hard():
+    """Deliberately difficult queries for the docs/21 evaluation.
+
+    Three shapes, each with a controlled failure mode:
+      no_signal  nothing matches lexically; the gold tool sits at pool position
+                 6-8, so the historical k=5 fallback cannot reach it.
+      weak_gold  a distractor matches two description words (+6) while the gold
+                 tool matches only its parameter names (+1 each); the alpha rule
+                 puts the gold below the threshold.
+      ambiguous  two tools tie at the top; the gold is one of them, so any
+                 threshold that includes either should include the gold.
+    """
+    out = []
+    def add(gold, req, diff, ids, utterances, kind):
+        for u in utterances:
+            out.append({
+                "id": f"{gold}#{kind}{len([x for x in out if x['gold_tool'] == gold and x['kind'] == kind])}",
+                "utterance": u,
+                "gold_tool": gold,
+                "required_args": req,
+                "difficulty": {"easy": 0.2, "medium": 0.5, "hard": 0.8}[diff],
+                "kind": kind,
+            })
+
+    # no_signal: gold lives at positions 6-8 (sms, email, music) -- beyond the
+    # first five tools that the k=5 fallback injects.
+    for gold, req in (("sms.send", ["to", "body"]),
+                      ("email.compose", ["to", "subject", "body"]),
+                      ("music.play", ["track"])):
+        add(gold, req, "easy", None, [
+            "please help me with this thing",
+            "do the usual thing for me",
+            "just take care of it",
+            "work on that for a moment",
+        ], "nosig")
+
+    # weak_gold: two distractor description words dominate, gold only matches a
+    # parameter name.
+    add("calendar.create", ["title", "start"], "hard", None, [
+        "send a message about the title",
+        "send a text message with the start value",
+    ], "weak")
+    add("contact.lookup", ["name"], "hard", None, [
+        "send a message and compose an email with the name",
+        "send a text message with the name of the contact",
+    ], "weak")
+    add("file.search", ["query", "limit"], "hard", None, [
+        "send a message with the query and the limit",
+        "compose an email with the query and limit",
+    ], "weak")
+    add("notice.send", ["text"], "hard", None, [
+        "compose an email with the text",
+        "send a text message with the text",
+    ], "weak")
+    add("web.search", ["query", "limit"], "hard", None, [
+        "send a message with the query and the limit value",
+        "compose an email about the query and limit",
+    ], "weak")
+
+    # ambiguous: two tools tie at the top; the gold is one of the tied pair.
+    add("file.search", ["query", "limit"], "medium", None, [
+        "search files and search the web",
+        "search the web for files",
+    ], "ambig")
+    add("web.search", ["query", "limit"], "medium", None, [
+        "search the web and search my files",
+        "search files then search the web",
+    ], "ambig")
+    add("notice.send", ["text"], "easy", None, [
+        "send a notification and send a text message",
+        "send a text message or a notification",
+    ], "ambig")
+    add("sms.send", ["to", "body"], "easy", None, [
+        "send a text message and send a notification",
+        "send a notification or a text message",
+    ], "ambig")
+    add("music.play", ["track"], "easy", None, [
+        "play music by name and look up a contact by name",
+        "play music and look up a contact",
+    ], "ambig")
+
+    return out
+
+
+TASKS_HARD = _tasks_hard()
+
+
 # ---------------------------------------------------------------------------
 # Network profiles
 # ---------------------------------------------------------------------------
@@ -395,6 +482,38 @@ class DecisionEngine:
             out.append((parts[0], int(parts[1]) if parts[1].isdigit() else 0, parts[2]))
         if len(out) != len(pairs):
             raise RuntimeError(f"codec2 returned {len(out)} lines for {len(pairs)} messages")
+        return out
+
+    def codec3_batch(self, pairs):
+        """Budget-aware rendering (docs/21).
+
+        pairs: (form, budget, from, to, intent, required, tokleft, payload).
+        `auto` uses the lossless form when it fits and otherwise the largest
+        truncation that does, with the required-name header kept.
+        """
+        lines = []
+        for form, budget, frm, to, intent, required, tokleft, payload in pairs:
+            reqcsv = ",".join(required) if required else "-"
+            lines.append(f"codec3|{form}|{budget}|{frm}|{to}|{intent}|{reqcsv}|"
+                         f"{tokleft}|{payload}")
+        scratch = HERE / "_tmp"
+        scratch.mkdir(parents=True, exist_ok=True)
+        inp = scratch / "codec3_in.txt"
+        outp = scratch / "codec3_out.txt"
+        inp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        if outp.exists():
+            outp.unlink()
+        cmd = f'cmd /c ""{self.exe}" < "{inp}" > "{outp}" 2>&1"'
+        subprocess.run(cmd, shell=True, check=False)
+        raw = outp.read_text(encoding="utf-8", errors="replace").splitlines()
+        out = []
+        for line in raw:
+            parts = line.split("\t")
+            if len(parts) < 3:
+                raise RuntimeError(f"codec3 bad response: {line[:160]}")
+            out.append((parts[0], int(parts[1]) if parts[1].isdigit() else 0, parts[2]))
+        if len(out) != len(pairs):
+            raise RuntimeError(f"codec3 returned {len(out)} lines for {len(pairs)} messages")
         return out
 
 
@@ -687,7 +806,8 @@ GENERIC_VERIFIER_SYS_V2 = (
 
 
 def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
-                  msg_mode="legacy", tool_mode="mock", mt_prompt="v2"):
+                  msg_mode="legacy", tool_mode="mock", mt_prompt="v2",
+                  tokens_left=None):
     # `tool_mode == "mock"` is the historical path and must stay byte-identical:
     # no `tools` field, the original ROLE prompts, and the original parsing.
     real = tool_mode != "mock"
@@ -753,6 +873,12 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
         msg1, c1 = engine.codec_batch(
             [(form, summary_budget, "planner", "executor", "instruction", args_json)])[0]
         form1 = form
+    elif msg_mode == "budget" and tokens_left is not None:
+        # Split the remaining budget between the two hops; the first hop gets
+        # half, the second gets whatever is left after the first render.
+        msg1, c1, form1 = engine.codec3_batch(
+            [("auto", summary_budget, "planner", "executor", "instruction",
+              required, max(1, tokens_left // 2), args_json)])[0]
     else:
         asked = form if msg_mode == "guaranteed" else (
             "auto_lossless" if msg_mode == "lossless" else "auto")
@@ -799,6 +925,11 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
         msg2, c2 = engine.codec_batch(
             [(form, summary_budget, "executor", "verifier", "result", exec_out)])[0]
         form2 = form
+    elif msg_mode == "budget" and tokens_left is not None:
+        remaining = max(1, tokens_left - c1)
+        msg2, c2, form2 = engine.codec3_batch(
+            [("auto", summary_budget, "executor", "verifier", "result",
+              required, remaining, exec_out)])[0]
     else:
         asked = form if msg_mode == "guaranteed" else (
             "auto_lossless" if msg_mode == "lossless" else "auto")
@@ -945,8 +1076,10 @@ def main():
     ap.add_argument("--pool", type=int, default=0,
                     help="restrict the tool pool to its first N tools (0 = all)")
     ap.add_argument("--limit", type=int, default=0, help="cap tasks per profile (0 = all)")
-    ap.add_argument("--tasks", default="en", choices=("en", "zh"),
-                    help="task set language; zh needs the engine's keyword field")
+    ap.add_argument("--tasks", default="en", choices=("en", "zh", "hard"),
+                    help="task set: en | zh | hard (docs/21 evaluation set)")
+    ap.add_argument("--policy", default="",
+                    help="engine policy flags: tie,lowsignal,elbow,squeeze")
     ap.add_argument("--multiturn", action="store_true",
                     help="run the planner->executor->verifier loop so the message "
                          "representation decision becomes observable")
@@ -955,7 +1088,7 @@ def main():
     # `guaranteed` keeps the scheduler's form but re-attaches required names;
     # `auto` lets the codec pick the cheapest form on the real payload.
     ap.add_argument("--msg-mode", default="legacy",
-                    help="legacy|guaranteed|auto|lossless (comma-separated; needs "
+                    help="legacy|guaranteed|auto|lossless|budget (comma-separated; needs "
                          "--multiturn). `lossless` never truncates -- use it when "
                          "the next hop is a model, not a substring checker")
     # The character budget of the truncating `summary` form. Sweeping it turns
@@ -981,12 +1114,12 @@ def main():
     budgets = [int(b) for b in args.summary_budgets.split(",") if b.strip()]
     msg_modes = [m.strip() for m in args.msg_mode.split(",") if m.strip()]
     bad_modes = [m for m in msg_modes
-                 if m not in ("legacy", "guaranteed", "auto", "lossless")]
+                 if m not in ("legacy", "guaranteed", "auto", "lossless", "budget")]
     if bad_modes:
-        ap.error(f"unknown --msg-mode {bad_modes}; choose legacy|guaranteed|auto|lossless")
+        ap.error(f"unknown --msg-mode {bad_modes}; choose legacy|guaranteed|auto|lossless|budget")
     if any(m != "legacy" for m in msg_modes) and not args.multiturn:
         ap.error("--msg-mode guaranteed/auto only applies with --multiturn")
-    task_set = TASKS_ZH if args.tasks == "zh" else TASKS
+    task_set = {"zh": TASKS_ZH, "hard": TASKS_HARD}.get(args.tasks, TASKS)
     tasks = task_set[: args.limit] if args.limit else task_set
 
     records = []
@@ -1007,7 +1140,8 @@ def main():
                             "top_k": top_k, "query": t["utterance"],
                         } for t in tasks]
 
-                        decisions = engine.plan_batch(requests)
+                        pre = [f"policy|{args.policy}"] if args.policy else []
+                        decisions = engine.plan_batch(requests, pre_verbs=pre)
                         for mm in msg_modes:
                             for task, dec in zip(tasks, decisions):
                                 if "error" in dec:
@@ -1021,7 +1155,8 @@ def main():
                                     rec = run_multiturn(task, mode, engine, dec, urls,
                                                         args.model, net, sb, mm,
                                                         tool_mode=args.tool_mode or "mock",
-                                                        mt_prompt=args.mt_prompt)
+                                                        mt_prompt=args.mt_prompt,
+                                                        tokens_left=budget["cap"] - budget["spent"])
                                 else:
                                     rec = run_once(task, mode, engine, dec, urls,
                                                    args.model, net, budget,

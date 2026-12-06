@@ -193,6 +193,59 @@ public func testAutoUnsatisfiableFallsBackToStructured() {
 }
 
 // ---------------------------------------------------------------------------
+// codec3: budget-aware rendering (docs/21)
+// ---------------------------------------------------------------------------
+
+@Test
+public func testCodec3PrefersLosslessWhenItFits() {
+    let c = Codec(40)
+    let m = sampleMsg(longPayload())
+    let r = reqs(["title", "start"])
+    let choice = c.chooseWithin(m, r, 1000)
+    @Expect(msgFormLabel(choice.form), "structured")
+    @Expect(choice.cost <= 1000, true)
+}
+
+@Test
+public func testCodec3TruncatesToFitTightBudget() {
+    let c = Codec(40)
+    let m = sampleMsg(longPayload())
+    let r = reqs(["title", "start"])
+    let lossless = c.chooseLossless(m, r)
+    let choice = c.chooseWithin(m, r, 12)
+    @Expect(msgFormLabel(choice.form), "summary")
+    @Expect(choice.cost <= 12, true)
+    @Expect(choice.cost <= lossless.cost, true)
+}
+
+@Test
+public func testCodec3KeepsRequiredNamesUnderTightBudget() {
+    let c = Codec(40)
+    let m = sampleMsg(longPayload())
+    let choice = c.chooseWithin(m, reqs(["title", "start"]), 12)
+    @Expect(choice.rendered.contains("title"), true)
+    @Expect(choice.rendered.contains("start"), true)
+}
+
+@Test
+public func testCodec3UnknownBudgetFallsBackToLossless() {
+    let c = Codec(40)
+    let m = sampleMsg(longPayload())
+    let choice = c.chooseWithin(m, reqs(["title", "start"]), 0)
+    @Expect(msgFormLabel(choice.form), "structured")
+}
+
+@Test
+public func testCodec3LineParsesAndRejectsBadInput() {
+    let ok = codec3Line("codec3|auto|40|p|e|i|title|100|{\"title\":\"x\"}")
+    @Expect(ok.split("\t").size, 3)
+    let bad = codec3Line("codec3|auto|40|p|e|i|title|notanumber|payload")
+    @Expect(bad.startsWith("error"), true)
+    let short = codec3Line("codec3|auto|40|p|e|i|title|100")
+    @Expect(short.startsWith("error"), true)
+}
+
+// ---------------------------------------------------------------------------
 // auto_lossless: never truncate, for hops consumed by a language model
 // ---------------------------------------------------------------------------
 

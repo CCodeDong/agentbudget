@@ -193,6 +193,18 @@ public class ToolPool {
         return this.noiseSeed
     }
 
+    // Opt-in tie-breaking (policy flag `tie`). Off by default so historical
+    // results keep their exact pool-order behaviour.
+    private var tieBreak: Bool = false
+
+    public func setTieBreak(on: Bool): Unit {
+        this.tieBreak = on
+    }
+
+    public func getTieBreak(): Bool {
+        return this.tieBreak
+    }
+
     public func add(t: ToolSpec): Unit {
         this.tools.add(t)
     }
@@ -305,15 +317,69 @@ public class ToolPool {
             i += 1
         }
 
+        // Secondary keys for ties. With equal retrieval evidence, the cheaper
+        // schema is the better scheduling choice: same expected relevance, less
+        // context spent. Param/name evidence is still preferred first (it is
+        // rarer, and only distinguishable when score noise has flattened the
+        // scores). Pool order stays as the final deterministic fallback.
+        let paramHits = ArrayList<Int64>()
+        let nameHit = ArrayList<Int64>()
+        let schemaTokens = ArrayList<Int64>()
+        if (this.tieBreak) {
+            for (t in this.tools) {
+                var c: Int64 = 0
+                for (w in words) {
+                    if (t.getParamLower().contains(w)) {
+                        c += 1
+                    }
+                }
+                paramHits.add(c)
+                var nh: Int64 = 0
+                if (qLower.contains(t.getNameLower())) {
+                    nh = 1
+                }
+                nameHit.add(nh)
+                schemaTokens.add(t.fullTokens())
+            }
+        }
+
         var taken: Int64 = 0
         while (k > taken && n > taken) {
             var best: Int64 = -1
             var bestScore: Int64 = -1
+            var bestParams: Int64 = -1
+            var bestName: Int64 = -1
+            var bestCost: Int64 = -1
             var j: Int64 = 0
             while (n > j) {
-                if (!used[j] && scores[j] > bestScore) {
-                    bestScore = scores[j]
-                    best = j
+                if (!used[j]) {
+                    var better = false
+                    if (0 > best) {
+                        better = true
+                    } else if (scores[j] > bestScore) {
+                        better = true
+                    } else if (this.tieBreak && scores[j] == bestScore) {
+                        if (paramHits[j] > bestParams) {
+                            better = true
+                        } else if (paramHits[j] == bestParams && nameHit[j] > bestName) {
+                            better = true
+                        } else if (scores[j] > 0 && paramHits[j] == bestParams &&
+                            nameHit[j] == bestName && schemaTokens[j] < bestCost) {
+                            // Only when there is positive evidence: with all-zero
+                            // scores "cheapest" is arbitrary and measurably hurt
+                            // the no-signal tasks (docs/21).
+                            better = true
+                        }
+                    }
+                    if (better) {
+                        bestScore = scores[j]
+                        best = j
+                        if (this.tieBreak) {
+                            bestParams = paramHits[j]
+                            bestName = nameHit[j]
+                            bestCost = schemaTokens[j]
+                        }
+                    }
                 }
                 j += 1
             }

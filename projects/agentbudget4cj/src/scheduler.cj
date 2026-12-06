@@ -7,6 +7,8 @@
  */
 package agentbudget4cj
 
+import std.collection.*
+
 /** Everything a scheduler decided for one step, plus why. */
 public struct StepPlan {
     public let toolContext: String
@@ -119,6 +121,27 @@ public class BudgetScheduler <: Scheduler {
         this.stagedK = stagedK
     }
 
+    // Opt-in policy flags (main.cj `policy` verb). All default to false so the
+    // historical behaviour, and every recorded result, stays byte-identical.
+    private var lowSignalMode: Bool = false
+    private var elbowMode: Bool = false
+    private var squeezeMode: Bool = false
+    // Per-plan observations, exposed through the plan reason.
+    private var lastLowSignal: Bool = false
+    private var lastSqueezed: Bool = false
+
+    public func setLowSignalMode(on: Bool): Unit {
+        this.lowSignalMode = on
+    }
+
+    public func setElbowMode(on: Bool): Unit {
+        this.elbowMode = on
+    }
+
+    public func setSqueezeMode(on: Bool): Unit {
+        this.squeezeMode = on
+    }
+
     public func setTokenNoise(pct: Int64, seed: Int64): Unit {
         var p = pct
         if (p < 0) {
@@ -204,7 +227,8 @@ public class BudgetScheduler <: Scheduler {
      * distribution carries no information, so a fixed value is used rather than
      * pretending to decide.
      */
-    private func adaptiveKByScore(pool: ToolPool, query: String, alphaPct: Int64): Int64 {
+    private func adaptiveKByScore(pool: ToolPool, query: String, alphaPct: Int64,
+        tokensLeft: Int64): Int64 {
         let n = pool.size()
         if (n <= 0) {
             return 0
@@ -220,6 +244,23 @@ public class BudgetScheduler <: Scheduler {
             }
         }
         if (top <= 0) {
+            // No lexical signal at all. The historical rule returns 5 and lets
+            // pool order decide which five; that only worked because the gold
+            // tools happen to be first in the current pool. With the policy
+            // flag, inject as many as the remaining budget allows (capped at
+            // the same 8 as every other path) so the choice stops depending on
+            // declaration order.
+            this.lastLowSignal = true
+            if (this.lowSignalMode) {
+                let eager = estimateTokens(pool.eagerSchemas())
+                if (eager <= tokensLeft) {
+                    var wide = n
+                    if (wide > 8) {
+                        wide = 8
+                    }
+                    return wide
+                }
+            }
             return 5
         }
         // Ceiling, not truncation. The previous hand-written form was
@@ -248,9 +289,91 @@ public class BudgetScheduler <: Scheduler {
         return k
     }
 
+    /**
+     * k from the largest relative gap in the sorted scores.
+     *
+     * A fixed percentage of the top score is coarse when scores are small
+     * integers: ceil(3/2) = 2 silently behaves very differently from
+     * ceil(9/2) = 5. The elbow rule asks the distribution itself where the
+     * natural cut is, and only accepts a gap that is both relatively large
+     * (>= 1.5x) and absolutely visible (>= 2 points) to avoid jitter.
+     */
+    private func adaptiveKElbow(pool: ToolPool, query: String, alphaPct: Int64,
+        tokensLeft: Int64): Int64 {
+        let n = pool.size()
+        if (n <= 0) {
+            return 0
+        }
+        let scores = pool.scoreAll(query)
+        if (scores.size == 0) {
+            return 0
+        }
+        let sorted = ArrayList<Int64>()
+        for (s in scores) {
+            sorted.add(s)
+        }
+        // Insertion sort: n <= 15, so this is cheaper than any allocation.
+        var i: Int64 = 1
+        while (i < sorted.size) {
+            let v = sorted[i]
+            var j = i - 1
+            while (j >= 0 && sorted[j] < v) {
+                sorted[j + 1] = sorted[j]
+                j -= 1
+            }
+            sorted[j + 1] = v
+            i += 1
+        }
+        if (sorted[0] <= 0) {
+            this.lastLowSignal = true
+            if (this.lowSignalMode) {
+                let eager = estimateTokens(pool.eagerSchemas())
+                if (eager <= tokensLeft) {
+                    var wide = n
+                    if (wide > 8) {
+                        wide = 8
+                    }
+                    return wide
+                }
+            }
+            return 5
+        }
+        var bestCut: Int64 = 0
+        var bestRatio: Float64 = 0.0
+        var p: Int64 = 1
+        while (p < sorted.size) {
+            let lower = sorted[p]
+            if (lower > 0) {
+                let upper = sorted[p - 1]
+                let drop = upper - lower
+                let ratio = Float64(upper) / Float64(lower)
+                if (drop >= 2 && ratio >= 1.5 && ratio > bestRatio) {
+                    bestRatio = ratio
+                    bestCut = p
+                }
+            }
+            p += 1
+        }
+        if (bestCut == 0) {
+            // No visible elbow: fall back to the alpha rule rather than pretend
+            // the distribution has structure it does not have.
+            return this.adaptiveKByScore(pool, query, alphaPct, tokensLeft)
+        }
+        var k = bestCut
+        if (k > 8) {
+            k = 8
+        }
+        if (k > n) {
+            k = n
+        }
+        return k
+    }
+
     public func plan(query: String, difficulty: Float64, pool: ToolPool, net: NetState, ledger: Ledger): StepPlan {
         let util = ledger.tokenUtilization()
         let tokensLeft = ledger.tokensLeft()
+        this.lastLowSignal = false
+        this.lastSqueezed = false
 
         // ---- 1. tool injection ----
         let eagerCtx = pool.eagerSchemas()
@@ -277,7 +400,11 @@ public class BudgetScheduler <: Scheduler {
                 if (alphaPct > 100) {
                     alphaPct = 100
                 }
-                k = this.adaptiveKByScore(pool, query, alphaPct)
+                if (this.elbowMode) {
+                    k = this.adaptiveKElbow(pool, query, alphaPct, tokensLeft)
+                } else {
+                    k = this.adaptiveKByScore(pool, query, alphaPct, tokensLeft)
+                }
             }
             // A fixed k larger than the pool would otherwise be reported as if
             // that many schemas were exposed, while `stagedSchemas` silently
@@ -289,7 +416,31 @@ public class BudgetScheduler <: Scheduler {
             }
             kUsed = k
             toolContext = pool.stagedSchemas(query, k)
-            toolReason = "two-stage-top" + k.toString()
+            // Joint check: the schemas actually injected must leave room for at
+            // least a minimal inter-agent message. If they do not, give up
+            // schemas rather than squeezing the message to nothing -- the
+            // multi-turn experiments showed that truncating the message costs
+            // more than exposing one fewer schema.
+            if (this.squeezeMode && tokensLeft > 0) {
+                var guard: Int64 = 0
+                while (k > 1 && estimateTokens(toolContext) + 8 > tokensLeft && guard < 8) {
+                    k -= 1
+                    toolContext = pool.stagedSchemas(query, k)
+                    this.lastSqueezed = true
+                    guard += 1
+                }
+                kUsed = k
+            }
+            toolReason = "two-stage-top" + kUsed.toString()
+            // The suffixes are diagnostics for the opt-in policies; appending
+            // them on the historical path would change the reason string that
+            // every recorded result carries.
+            if (this.lastLowSignal && this.lowSignalMode) {
+                toolReason += "-low-signal"
+            }
+            if (this.lastSqueezed && this.squeezeMode) {
+                toolReason += "-squeezed"
+            }
         }
         let toolTokens = estimateTokens(toolContext)
 
