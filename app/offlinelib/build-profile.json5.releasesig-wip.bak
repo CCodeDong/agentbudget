@@ -1,0 +1,50 @@
+{
+  "app": {
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "D:\\keys\\offlinelib-release.cer",
+          "keyAlias": "release",
+          "keyPassword": "OfflineLib2026Key-Release-Signing-01",
+          "profile": "D:\\keys\\offlinelib-release.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "D:\\keys\\offlinelib-release.p12",
+          "storePassword": "OfflineLib2026Key-Release-Signing-01"
+        }
+      }
+    ],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "compatibleSdkVersion": "5.0.0(12)",
+        "targetSdkVersion": "5.0.0(12)",
+        "runtimeOS": "HarmonyOS",
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug",
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    }
+  ]
+}

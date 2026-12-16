@@ -5,13 +5,13 @@
         "name": "default",
         "type": "HarmonyOS",
         "material": {
-          "certpath": "D:\\keys\\offlinelib-release.cer",
+          "storeFile": "D:/keys/offlinelib-release.p12",
+          "storePassword": "00000034A0D8D4C9D73A3B4B1977F4B47DA5F2F8F159CCF6BEA0D4A689CF64C795815CEBE79F398CAF83CB06160FE260B5D243B22EDC152AEEF55CFFF5D59C04DE39E5BB",
           "keyAlias": "release",
-          "keyPassword": "OfflineLib2026Key",
-          "profile": "D:\\keys\\offlinelib-release.p7b",
+          "keyPassword": "000000343D7102D42CC0DEFAA1BEE33AA5AAB75421D8C824339F04FB5E3C91750E52B5AEDA91D229D5EBA26B15406A8159A9D7092FF3FBF4E67CF442C424F5704CBEFC41",
           "signAlg": "SHA256withECDSA",
-          "storeFile": "D:\\keys\\offlinelib-release.p12",
-          "storePassword": "OfflineLib2026Key"
+          "profile": "D:\\keys\\offlinelib-release.p7b",
+          "certpath": "D:\\keys\\offlinelib-release.cer"
         }
       }
     ],
