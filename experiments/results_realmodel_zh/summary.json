@@ -1,0 +1,40 @@
+[
+  {
+    "mode": "budget",
+    "net": "wifi_lan",
+    "budget_util": 0.55,
+    "top_k": -50,
+    "summary_budget": 40,
+    "msg_mode": null,
+    "runs": 30,
+    "success_rate": 1.0,
+    "mean_prompt_tokens": 634.2,
+    "mean_latency_ms": 1167.54,
+    "cloud_calls": 6,
+    "gold_retrieved_rate": 1.0,
+    "routes": "{\"cloud\": 6, \"edge\": 24}",
+    "strategies": "{\"two-stage-top1\": 10, \"two-stage-top2\": 9, \"two-stage-top3\": 8, \"two-stage-top5\": 2, \"two-stage-top4\": 1}",
+    "forms": "{\"summary\": 30}",
+    "codec_forms": "{}",
+    "mean_codec_tokens": 0.0
+  },
+  {
+    "mode": "budget",
+    "net": "wifi_lan",
+    "budget_util": 0.85,
+    "top_k": -50,
+    "summary_budget": 40,
+    "msg_mode": null,
+    "runs": 30,
+    "success_rate": 1.0,
+    "mean_prompt_tokens": 634.2,
+    "mean_latency_ms": 754.8,
+    "cloud_calls": 0,
+    "gold_retrieved_rate": 1.0,
+    "routes": "{\"edge\": 30}",
+    "strategies": "{\"two-stage-top1\": 10, \"two-stage-top2\": 9, \"two-stage-top3\": 8, \"two-stage-top5\": 2, \"two-stage-top4\": 1}",
+    "forms": "{\"structured\": 30}",
+    "codec_forms": "{}",
+    "mean_codec_tokens": 0.0
+  }
+]

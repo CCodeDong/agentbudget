@@ -113,43 +113,64 @@ func schemaFor(name: String, desc: String, params: Array<String>): String {
 func defaultPool(): ToolPool {
     let pool = ToolPool()
     pool.add(ToolSpec("calendar.create", "create a calendar event", ["title", "start"],
-        schemaFor("calendar.create", "create a calendar event", ["title", "start"])))
+        schemaFor("calendar.create", "create a calendar event", ["title", "start"]), "日历 日程 会议 安排 提醒"))
     pool.add(ToolSpec("contact.lookup", "look up a contact by name", ["name"],
-        schemaFor("contact.lookup", "look up a contact by name", ["name"])))
+        schemaFor("contact.lookup", "look up a contact by name", ["name"]), "联系人 通讯录 查人 电话"))
     pool.add(ToolSpec("file.search", "search files by keyword", ["query", "limit"],
-        schemaFor("file.search", "search files by keyword", ["query", "limit"])))
+        schemaFor("file.search", "search files by keyword", ["query", "limit"]), "文件 搜索 查找 文档 资料"))
     pool.add(ToolSpec("notice.send", "send a notification", ["text"],
-        schemaFor("notice.send", "send a notification", ["text"])))
+        schemaFor("notice.send", "send a notification", ["text"]), "通知 提醒 消息"))
     pool.add(ToolSpec("web.search", "search the web", ["query", "limit"],
-        schemaFor("web.search", "search the web", ["query", "limit"])))
+        schemaFor("web.search", "search the web", ["query", "limit"]), "网页 搜索 网络 网上 查"))
     // Distractor tools. A five-tool pool makes top-k retrieval trivially
     // correct, which hides the cost side of context compression entirely.
     // These are plausible mobile capabilities chosen so that several of them
     // genuinely compete with the gold tools on lexical grounds.
     pool.add(ToolSpec("sms.send", "send a text message", ["to", "body"],
-        schemaFor("sms.send", "send a text message", ["to", "body"])))
+        schemaFor("sms.send", "send a text message", ["to", "body"]), "短信 发送 消息 手机"))
     pool.add(ToolSpec("email.compose", "compose an email", ["to", "subject", "body"],
-        schemaFor("email.compose", "compose an email", ["to", "subject", "body"])))
+        schemaFor("email.compose", "compose an email", ["to", "subject", "body"]), "邮件 邮箱 写信 发送"))
     pool.add(ToolSpec("music.play", "play music by name", ["track"],
-        schemaFor("music.play", "play music by name", ["track"])))
+        schemaFor("music.play", "play music by name", ["track"]), "音乐 播放 歌曲"))
     pool.add(ToolSpec("map.navigate", "navigate to a destination", ["place"],
-        schemaFor("map.navigate", "navigate to a destination", ["place"])))
+        schemaFor("map.navigate", "navigate to a destination", ["place"]), "导航 地图 路线"))
     pool.add(ToolSpec("timer.set", "set a countdown timer", ["minutes"],
-        schemaFor("timer.set", "set a countdown timer", ["minutes"])))
+        schemaFor("timer.set", "set a countdown timer", ["minutes"]), "计时器 倒计时 定时 分钟"))
     pool.add(ToolSpec("alarm.create", "create an alarm", ["time"],
-        schemaFor("alarm.create", "create an alarm", ["time"])))
+        schemaFor("alarm.create", "create an alarm", ["time"]), "闹钟 提醒 定时"))
     pool.add(ToolSpec("weather.query", "query the weather forecast", ["city"],
-        schemaFor("weather.query", "query the weather forecast", ["city"])))
+        schemaFor("weather.query", "query the weather forecast", ["city"]), "天气 气温 预报"))
     pool.add(ToolSpec("translate.text", "translate text", ["text", "target"],
-        schemaFor("translate.text", "translate text", ["text", "target"])))
+        schemaFor("translate.text", "translate text", ["text", "target"]), "翻译 中文 英文"))
     pool.add(ToolSpec("clipboard.read", "read the clipboard", [],
-        schemaFor("clipboard.read", "read the clipboard", [])))
+        schemaFor("clipboard.read", "read the clipboard", []), "剪贴板 复制 粘贴"))
     pool.add(ToolSpec("battery.status", "report battery status", [],
-        schemaFor("battery.status", "report battery status", [])))
+        schemaFor("battery.status", "report battery status", []), "电池 电量 续航"))
     return pool
 }
 
-func planLine(line: String, pool: ToolPool): String {
+// Opt-in policy switches. Empty means "historical behaviour", which is what
+// every recorded experiment used; the flags only exist to evaluate the
+// optimisations in docs/21.
+func hasFlag(policy: String, flag: String): Bool {
+    for (p in policy.split(",")) {
+        if (p.trimAscii() == flag) {
+            return true
+        }
+    }
+    return false
+}
+
+func applyPoolPolicy(pool: ToolPool, policy: String): Unit {
+    pool.setTieBreak(hasFlag(policy, "tie"))
+}
+
+func planLine(line: String, pool: ToolPool, tokenNoisePct: Int64, tokenNoiseSeed: Int64): String {
+    return planLineWithPolicy(line, pool, tokenNoisePct, tokenNoiseSeed, "")
+}
+
+func planLineWithPolicy(line: String, pool: ToolPool, tokenNoisePct: Int64,
+    tokenNoiseSeed: Int64, policy: String): String {
     // Normalise every whitespace form we might receive, including the CR that a
     // Windows pipeline appends. `trimAscii` alone does not remove CR.
     let flat = line.replace("\r", " ").replace("\n", " ").replace("\t", " ")
@@ -219,7 +240,12 @@ func planLine(line: String, pool: ToolPool): String {
     let ledger = Ledger(Budget(tokenCap, 60000, cloudLeft, 50000))
     ledger.charge(tokensSpent, 0, 0, 0)
 
-    var s: Scheduler = BudgetScheduler(topK)
+    let budgetScheduler = BudgetScheduler(topK)
+    budgetScheduler.setTokenNoise(tokenNoisePct, tokenNoiseSeed)
+    budgetScheduler.setLowSignalMode(hasFlag(policy, "lowsignal"))
+    budgetScheduler.setElbowMode(hasFlag(policy, "elbow"))
+    budgetScheduler.setSqueezeMode(hasFlag(policy, "squeeze"))
+    var s: Scheduler = budgetScheduler
     if (mode == "eager") {
         s = EagerScheduler()
     }
@@ -302,6 +328,149 @@ func codecLine(line: String): String {
     return codec.encode(m, form) + "\t" + codec.cost(m, form).toString()
 }
 
+// Required-argument contract for the richer codec entry point.
+//
+//   request  codec2|<form>|<budget>|<from>|<to>|<intent>|<reqcsv>|<payload...>
+//              form    natural | summary | structured | auto
+//              reqcsv  comma-separated required names; "-" means none (a
+//                      sentinel is used because an empty middle field would
+//                      make the split fragile)
+//              payload the remainder, re-joined with "|" as in `codec`
+//
+//   response <rendered message>\t<token cost>\t<actual form>
+//
+// `auto` compares the three renderings on the REAL payload and picks the
+// cheapest one that keeps every required name. The extra field records which
+// form won, so a caller can audit a cost decision instead of re-deriving it.
+func parseRequired(csv: String): ArrayList<String> {
+    let out = ArrayList<String>()
+    if (csv.size == 0 || csv == "-") {
+        return out
+    }
+    for (x in csv.split(",")) {
+        let name = x.trimAscii()
+        if (name.size > 0) {
+            out.add(name)
+        }
+    }
+    return out
+}
+
+// Budget-aware rendering: like `codec2`, plus the remaining token budget.
+//
+//   request  codec3|<form>|<budget>|<from>|<to>|<intent>|<reqcsv>|<tokleft>|<payload...>
+//              form    natural|summary|structured|auto|auto_lossless
+//              tokleft remaining tokens for this hop; <=0 means unknown
+//
+// `auto` here is budget-aware: it uses the lossless form whenever it fits and
+// otherwise binary-searches the largest truncation that still fits, keeping the
+// required-name header outside that budget (docs/21).
+func codec3Line(line: String): String {
+    let f = line.split("|")
+    if (9 > f.size) {
+        return "error\tcodec3 needs codec3|form|budget|from|to|intent|reqcsv|tokleft|payload"
+    }
+    var budget: Int64 = 40
+    try {
+        budget = Int64.parse(f[2])
+    } catch (e: Exception) {
+        return "error\tbad budget [" + f[2] + "]"
+    }
+    if (budget < 1) {
+        budget = 1
+    }
+    var tokLeft: Int64 = 0
+    try {
+        tokLeft = Int64.parse(f[7])
+    } catch (e: Exception) {
+        return "error\tbad tokleft [" + f[7] + "]"
+    }
+
+    var payload = ""
+    var i: Int64 = 8
+    while (f.size > i) {
+        if (payload.size > 0) {
+            payload += "|"
+        }
+        payload += f[i]
+        i += 1
+    }
+
+    let codec = Codec(budget)
+    let m = AgentMsg(f[3], f[4], f[5], payload)
+    let required = parseRequired(f[6])
+
+    if (f[1] == "auto") {
+        let choice = codec.chooseWithin(m, required, tokLeft)
+        return choice.rendered + "\t" + choice.cost.toString() + "\t" + msgFormLabel(choice.form)
+    }
+    if (f[1] == "auto_lossless") {
+        let choice = codec.chooseLossless(m, required)
+        return choice.rendered + "\t" + choice.cost.toString() + "\t" + msgFormLabel(choice.form)
+    }
+    var form = MsgForm.Natural
+    match (f[1]) {
+        case "natural" => form = MsgForm.Natural
+        case "summary" => form = MsgForm.Summary
+        case "structured" => form = MsgForm.Structured
+        case _ => return "error\tunknown form [" + f[1] + "]"
+    }
+    let text = codec.encodeRequired(m, form, required)
+    return text + "\t" + estimateTokens(text).toString() + "\t" + msgFormLabel(form)
+}
+
+func codec2Line(line: String): String {
+    let f = line.split("|")
+    if (8 > f.size) {
+        return "error\tcodec2 needs codec2|form|budget|from|to|intent|reqcsv|payload"
+    }
+    var budget: Int64 = 40
+    try {
+        budget = Int64.parse(f[2])
+    } catch (e: Exception) {
+        return "error\tbad budget [" + f[2] + "]"
+    }
+    if (budget < 1) {
+        budget = 1
+    }
+
+    var payload = ""
+    var i: Int64 = 7
+    while (f.size > i) {
+        if (payload.size > 0) {
+            payload += "|"
+        }
+        payload += f[i]
+        i += 1
+    }
+
+    let codec = Codec(budget)
+    let m = AgentMsg(f[3], f[4], f[5], payload)
+    let required = parseRequired(f[6])
+
+    if (f[1] == "auto") {
+        let choice = codec.chooseRequired(m, required)
+        return choice.rendered + "\t" + choice.cost.toString() + "\t" + msgFormLabel(choice.form)
+    }
+    // `auto_lossless` is for hops whose consumer is a language model: the
+    // required-name contract alone is not enough, because truncation confuses
+    // the reader even when every name survives (docs/18 §10).
+    if (f[1] == "auto_lossless") {
+        let choice = codec.chooseLossless(m, required)
+        return choice.rendered + "\t" + choice.cost.toString() + "\t" + msgFormLabel(choice.form)
+    }
+
+    var form = MsgForm.Natural
+    match (f[1]) {
+        case "natural" => form = MsgForm.Natural
+        case "summary" => form = MsgForm.Summary
+        case "structured" => form = MsgForm.Structured
+        case _ => return "error\tunknown form [" + f[1] + "]"
+    }
+    let text = codec.encodeRequired(m, form, required)
+    return text + "\t" + estimateTokens(text).toString() + "\t" + msgFormLabel(form)
+}
+
 /**
  * The pool restricted to its first `n` tools, in declaration order.
  *
@@ -328,6 +497,13 @@ func poolWithLimit(n: Int64): ToolPool {
 
 main(): Int64 {
     var pool = poolWithLimit(0)
+    // Noise settings are stateful across lines, like the pool itself. `pool|n`
+    // rebuilds the pool, so the score-noise settings are replayed onto it.
+    var scorePct: Int64 = 0
+    var scoreSeed: Int64 = 0
+    var tokenPct: Int64 = 0
+    var tokenSeed: Int64 = 0
+    var policy = ""
     var running = true
     while (running) {
         match (Console.stdIn.readln()) {
@@ -338,7 +514,11 @@ main(): Int64 {
                         running = false
                     } else {
                         let head = flat.split("|")
-                        if (head.size >= 7 && head[0] == "codec") {
+                        if (head[0] == "codec3") {
+                            println(codec3Line(flat))
+                        } else if (head[0] == "codec2") {
+                            println(codec2Line(flat))
+                        } else if (head.size >= 7 && head[0] == "codec") {
                             println(codecLine(flat))
                         } else if (head.size == 2 && head[0] == "pool") {
                             // Stateful and deliberately separate from the plan
@@ -351,9 +531,40 @@ main(): Int64 {
                                 n = 0
                             }
                             pool = poolWithLimit(n)
+                            pool.setNoise(scorePct, scoreSeed)
+                            applyPoolPolicy(pool, policy)
                             println("ok\tpool=" + pool.size().toString())
+                        } else if (head.size == 3 && head[0] == "noise") {
+                            // Deterministic retrieval-score error for the
+                            // error-propagation study: pct percent, fixed seed.
+                            try {
+                                scorePct = Int64.parse(head[1])
+                                scoreSeed = Int64.parse(head[2])
+                            } catch (e: Exception) {
+                                scorePct = 0
+                                scoreSeed = 0
+                            }
+                            pool.setNoise(scorePct, scoreSeed)
+                            println("ok\tnoise=" + pool.getNoisePct().toString())
+                        } else if (head.size == 3 && head[0] == "tnoise") {
+                            // Token-estimate error, applied on the next plan
+                            // line only to the scheduler's decision inputs.
+                            try {
+                                tokenPct = Int64.parse(head[1])
+                                tokenSeed = Int64.parse(head[2])
+                            } catch (e: Exception) {
+                                tokenPct = 0
+                                tokenSeed = 0
+                            }
+                            println("ok\ttnoise=" + tokenPct.toString())
+                        } else if (head.size == 2 && head[0] == "policy") {
+                            // Opt-in algorithm flags: tie,lowsignal,elbow,squeeze.
+                            // Empty (policy|) restores the historical path.
+                            policy = head[1]
+                            applyPoolPolicy(pool, policy)
+                            println("ok\tpolicy=" + policy)
                         } else {
-                            println(planLine(flat, pool))
+                            println(planLineWithPolicy(flat, pool, tokenPct, tokenSeed, policy))
                         }
                     }
                 }

@@ -1,0 +1,13 @@
+session_id,arm,mode,net,token_cap,start_util,top_k,order_name,runs,success_count,success_rate,tail10_success_rate,depletion_step,post_depletion_tasks,post_depletion_success_rate,charged_total,prompt_total,completion_total,cloud_calls,cloud_depletion_step,overspend,final_util,eager_steps,two_stage_steps,natural_steps,summary_steps,structured_steps,hard_cloud_rate,hard_cloud_rate_pre,hard_cloud_rate_post
+carry|mt|budget|wifi|8000|0.25|-50|natural,carry,budget,wifi_lan,8000,0.25,-50,natural,30,30,1.0,1.0,8,22,1.0,18372,16212,2160,4,,12372,1.0,2,28,1,1,28,0.6667,0.6667,
+carry|mt|budget|wifi|8000|0.25|-50|reversed,carry,budget,wifi_lan,8000,0.25,-50,reversed,30,30,1.0,1.0,6,24,1.0,18169,16009,2160,0,,12169,1.0,2,28,1,1,28,0.0,,0.0
+carry|mt|budget|wifi|8000|0.25|-50|shuffle2026,carry,budget,wifi_lan,8000,0.25,-50,shuffle2026,30,30,1.0,1.0,8,22,1.0,18222,16062,2160,1,,12222,1.0,2,28,1,1,28,0.1667,0.5,0.0
+carry|mt|budget|wifi|8000|0.25|0|natural,carry,budget,wifi_lan,8000,0.25,0,natural,30,27,0.9,0.7,5,25,0.88,17610,15450,2160,3,,11610,1.0,2,28,1,1,28,0.5,0.6,0.0
+carry|mt|budget|wifi|8000|0.25|0|reversed,carry,budget,wifi_lan,8000,0.25,0,reversed,30,29,0.9667,1.0,5,25,1.0,17602,15442,2160,0,,11602,1.0,2,28,1,1,28,0.0,,0.0
+carry|mt|budget|wifi|8000|0.25|0|shuffle2026,carry,budget,wifi_lan,8000,0.25,0,shuffle2026,30,27,0.9,0.8,5,25,0.88,17632,15472,2160,0,,11632,1.0,2,28,1,1,28,0.0,0.0,0.0
+carry|mt|budget|wifi|16000|0.25|-50|natural,carry,budget,wifi_lan,16000,0.25,-50,natural,30,30,1.0,1.0,17,13,1.0,19635,17475,2160,6,,7635,1.0,3,27,1,3,26,1.0,1.0,
+carry|mt|budget|wifi|16000|0.25|-50|reversed,carry,budget,wifi_lan,16000,0.25,-50,reversed,30,30,1.0,1.0,16,14,1.0,19054,16894,2160,0,,7054,1.0,3,27,1,3,26,0.0,,0.0
+carry|mt|budget|wifi|16000|0.25|-50|shuffle2026,carry,budget,wifi_lan,16000,0.25,-50,shuffle2026,30,30,1.0,1.0,17,13,1.0,19436,17276,2160,3,,7436,1.0,3,27,1,3,26,0.5,0.6,0.0
+carry|mt|budget|wifi|16000|0.25|0|natural,carry,budget,wifi_lan,16000,0.25,0,natural,30,27,0.9,0.7,10,20,0.85,21432,19272,2160,6,,9432,1.0,3,27,1,3,26,1.0,1.0,
+carry|mt|budget|wifi|16000|0.25|0|reversed,carry,budget,wifi_lan,16000,0.25,0,reversed,30,30,1.0,1.0,10,20,1.0,21445,19285,2160,0,,9445,1.0,3,27,1,3,26,0.0,,0.0
+carry|mt|budget|wifi|16000|0.25|0|shuffle2026,carry,budget,wifi_lan,16000,0.25,0,shuffle2026,30,27,0.9,0.8,10,20,0.85,21465,19305,2160,2,,9465,1.0,3,27,1,3,26,0.3333,0.6667,0.0

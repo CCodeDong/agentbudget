@@ -163,6 +163,157 @@ SUITES = [
         "runs": 12,
     },
     {
+        "out": "results_noise",
+        "why": "§7 (docs/15) — signal-error propagation: four signals at "
+               "+/-10/25/50%, decision-flip rates. Its own driver, not experiment.py.",
+        "script": "noise_experiment.py",
+        "args": ["--signals", "score,token,rtt,util", "--pcts", "10,25,50",
+                 "--seeds", "20"],
+        "expect": {"signal": ["rtt", "score", "token", "util"],
+                   "pct": [0, 10, 25, 50]},
+        "runs": 146940,
+    },
+    {
+        "out": "results_session",
+        "why": "§8 (docs/17) — session-level budget carry-over, single-step: "
+               "reset vs carry across caps 8k/16k/64k and k=-50/0. Its own driver. "
+               "`runs` counts the carry sessions; the reset baseline adds "
+               "420 model runs that share no summary key.",
+        "script": "session_experiment.py",
+        "args": ["--presets", "main,start,sanity,eager"],
+        "expect": {"mode": ["budget", "eager"], "net": ["wifi_lan"],
+                   "token_cap": [8000, 16000, 64000],
+                   "start_util": [0.0, 0.25, 0.55, 0.85],
+                   "top_k": [-50, 0]},
+        "runs": 1620,
+    },
+    {
+        "out": "results_session_mt",
+        "why": "§8 (docs/17) — the same carry-over contrast under the three-agent "
+               "loop with the cost-aware codec (msg-mode auto). `runs` counts the "
+               "carry sessions; the reset baseline adds 120 model cycles.",
+        "script": "session_experiment.py",
+        "args": ["--presets", "mt", "--multiturn", "--msg-mode", "auto"],
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "token_cap": [8000, 16000], "start_util": [0.25],
+                   "top_k": [-50, 0]},
+        "runs": 360,
+    },
+    {
+        "out": "results_msgmode",
+        "why": "§7 (docs/16) — util=0.45 message-form recovery: legacy / "
+               "guaranteed / auto renderings of the same 30 tasks.",
+        "args": ["--multiturn", "--modes", "budget", "--nets", "wifi",
+                 "--utils", "0.45", "--ks", "3", "--summary-budgets", "40",
+                 "--msg-mode", "legacy,guaranteed,auto"],
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45], "top_k": [3], "summary_budget": [40],
+                   "msg_mode": ["auto", "guaranteed", "legacy"]},
+        "runs": 90,
+    },
+    # Real-model suites. These cannot be reproduced by `--run`: they need a
+    # local Ollama endpoint and a specific model (`qwen2.5-8k`, `qwen2.5-3b-8k`).
+    # They are inventoried so the reported numbers have a traceable home.
+    {
+        "out": "results_realmodel",
+        "why": "§9 (docs/18) — single-step against Qwen2.5-7B via Ollama.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.55, 0.85], "top_k": [-50, 3]},
+        "runs": 120,
+    },
+    {
+        "out": "results_realmodel_3b",
+        "why": "§11 (docs/18) — single-step against Qwen2.5-3B for the on-device "
+               "comparison.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.55, 0.85], "top_k": [-50, 3]},
+        "runs": 120,
+    },
+    {
+        "out": "results_realmodel_mt",
+        "why": "§10 (docs/18) — three-agent loop against Qwen2.5-7B.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45, 0.85], "top_k": [-50],
+                   "msg_mode": ["auto", "legacy"]},
+        "runs": 120,
+    },
+    {
+        "out": "results_realmodel_mt_3b",
+        "why": "§11 (docs/18) — three-agent loop against Qwen2.5-3B.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45, 0.85], "top_k": [-50],
+                   "msg_mode": ["auto", "legacy"]},
+        "runs": 120,
+    },
+    {
+        "out": "results_realmodel_mt_v2",
+        "why": "§10.5 (docs/18) — legacy / auto / lossless under the three-agent "
+               "loop; the lossless arm is the fix for truncation.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45, 0.85], "top_k": [-50],
+                   "msg_mode": ["auto", "legacy", "lossless"]},
+        "runs": 180,
+    },
+    {
+        "out": "results_realmodel_mt_7b_v2prompt",
+        "why": "§10.6 (docs/18) — 7B with verifier prompt v2; false negatives drop "
+               "to zero.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45, 0.85], "top_k": [-50],
+                   "msg_mode": ["lossless"]},
+        "runs": 60,
+    },
+    {
+        "out": "results_realmodel_mt_3b_v1prompt",
+        "why": "§10.6 (docs/18) — 3B with verifier prompt v1 (control).",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45, 0.85], "top_k": [-50],
+                   "msg_mode": ["lossless"]},
+        "runs": 60,
+    },
+    {
+        "out": "results_realmodel_mt_3b_v2prompt",
+        "why": "§10.6 (docs/18) — 3B with verifier prompt v2; still fails, which "
+               "localises the problem to model capability rather than wording.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45, 0.85], "top_k": [-50],
+                   "msg_mode": ["lossless"]},
+        "runs": 60,
+    },
+    {
+        "out": "results_realmodel_zh",
+        "why": "§20 (docs/20) — the Chinese task set against Qwen2.5-7B.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.55, 0.85], "top_k": [-50]},
+        "runs": 60,
+    },
+    {
+        "out": "results_realmodel_zh_3b",
+        "why": "§20 (docs/20) — the Chinese task set against Qwen2.5-3B.",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.55, 0.85], "top_k": [-50]},
+        "runs": 60,
+    },
+    {
+        "out": "results_realmodel_mt_budget",
+        "why": "§21 (docs/21) — 7B multi-turn with budget-aware rendering (codec3).",
+        "args": None, "external": True,
+        "expect": {"mode": ["budget"], "net": ["wifi_lan"],
+                   "budget_util": [0.45, 0.85], "top_k": [-50],
+                   "msg_mode": ["budget"]},
+        "runs": 60,
+    },
+    {
         "out": "results",
         "why": "SUPERSEDED — the original five-tool run, produced before the "
                "retrieval normalisation fix. Kept as the record of that defect, "
@@ -190,6 +341,9 @@ SUITES = [
 # Non-harness artefacts that are part of the reproduction but need no endpoint.
 DERIVED = [
     ("codec chain analysis (no model)", [sys.executable, str(EXP / "codec_cost_curve.py")]),
+    ("codec guarantee scan (no model)", [sys.executable, str(EXP / "codec_guarantee_scan.py")]),
+    ("noise-propagation figure", [sys.executable, str(ROOT / "tools" / "make_noise_figure_svg.py")]),
+    ("session carry-over figure", [sys.executable, str(ROOT / "tools" / "make_session_figure_svg.py")]),
     ("token estimator audit", [sys.executable, str(EXP / "token_estimator_audit.py")]),
     ("figures", [sys.executable, str(ROOT / "tools" / "make_figures.py")]),
     ("paper cross-reference check", [sys.executable, str(ROOT / "tools" / "check_paper.py")]),
@@ -207,7 +361,8 @@ def grid_of(out_dir: Path):
         return None, None
     grid = {}
     for r in rows:
-        for k in ("mode", "net", "budget_util", "top_k", "summary_budget"):
+        for k in ("mode", "net", "budget_util", "top_k", "summary_budget",
+                  "signal", "pct", "msg_mode", "token_cap", "start_util"):
             if k in r:
                 grid.setdefault(k, set()).add(r[k])
     grid = {k: sorted(v) for k, v in grid.items()}
@@ -239,8 +394,12 @@ def do_check():
             print(f"  runs             declared {s['runs']}, on disk {runs}   <- MISMATCH")
             ok = False
         if ok:
-            tag = ("HISTORICAL - superseded, kept as a record, NOT reproducible"
-                   if s.get("historical") else "reproducible")
+            if s.get("historical"):
+                tag = "HISTORICAL - superseded, kept as a record, NOT reproducible"
+            elif s.get("external"):
+                tag = "EXTERNAL - needs a local model endpoint (Ollama), not `--run`"
+            else:
+                tag = "reproducible"
             print(f"  OK  grid matches, {runs} runs  [{tag}]")
         else:
             problems += 1
@@ -304,8 +463,15 @@ def run_suites(names, all_suites):
             return 1
         print("[reproduce] endpoint is up")
         for s in chosen:
-            cmd = [sys.executable, str(EXP / "experiment.py"), *s["args"],
-                   "--out", s["out"]]
+            if s.get("args") is None:
+                # Historical suites keep a record but have no command line:
+                # rerunning them is not possible by construction.
+                kind = "external (needs a local model endpoint)" \
+                    if s.get("external") else "historical"
+                print(f"\n[reproduce] skipping {s['out']}: {kind}, no command recorded")
+                continue
+            prog = EXP / s.get("script", "experiment.py")
+            cmd = [sys.executable, str(prog), *s["args"], "--out", s["out"]]
             print(f"\n[reproduce] {s['out']}: {s['why']}")
             print(f"[reproduce] {' '.join(cmd[1:])}")
             r = subprocess.run(cmd, cwd=str(EXP), capture_output=True, text=True,
@@ -313,7 +479,8 @@ def run_suites(names, all_suites):
             log = EXP / (s["out"] + ".run.log")
             log.write_text((r.stdout or "") + "\n--- stderr ---\n" + (r.stderr or ""),
                            encoding="utf-8")
-            tail = [ln for ln in r.stdout.splitlines() if ln.startswith("[harness]")]
+            tail = [ln for ln in r.stdout.splitlines()
+                    if ln.startswith("[harness]") or ln.startswith("[noise]")]
             for ln in tail:
                 print("   ", ln)
             if r.returncode != 0:
@@ -363,7 +530,9 @@ def write_manifest():
             "out": s["out"],
             "why": s["why"],
             "args": s["args"],
+            "script": s.get("script", "experiment.py"),
             "historical": bool(s.get("historical")),
+            "external": bool(s.get("external")),
             "runs": sum(r.get("runs", 0) for r in rows),
             "runs_csv_sha256_16": sha256(d / "runs.csv") if (d / "runs.csv").exists() else None,
         })
@@ -372,9 +541,13 @@ def write_manifest():
     for label, _ in DERIVED:
         man["derived"].append({"label": label})
 
-    figs = ROOT / "paper" / "figures"
-    man["figures"] = [{"name": p.name, "sha256_16": sha256(p)}
-                      for p in sorted(figs.glob("*.png"))]
+    # Figures live next to their data when the paper tree is not checked out;
+    # record both so the manifest still inventories what the suite produced.
+    paths = sorted((ROOT / "paper" / "figures").glob("*.png")) + \
+        sorted((EXP / "results_noise").glob("*.svg")) + \
+        sorted((EXP / "results_session").glob("*.svg"))
+    man["figures"] = [{"path": str(p.relative_to(ROOT)), "name": p.name,
+                       "sha256_16": sha256(p)} for p in paths]
     man["total_runs"] = sum(s["runs"] for s in man["suites"])
 
     out = EXP / "MANIFEST.json"

@@ -1,0 +1,3 @@
+mode,net,budget_util,top_k,summary_budget,msg_mode,runs,success_rate,mean_prompt_tokens,mean_latency_ms,cloud_calls,gold_retrieved_rate,routes,strategies,forms,codec_forms,mean_codec_tokens
+budget,wifi_lan,0.45,-50,40,lossless,30,0.0,2452.6,907.29,6,1.0,"{""cloud"": 6, ""edge"": 24}","{""eager"": 30}","{""summary"": 30}","{""structured"": 30}",42.6
+budget,wifi_lan,0.85,-50,40,lossless,30,0.0,743.3,764.94,0,1.0,"{""edge"": 30}","{""two-stage-top1"": 14, ""two-stage-top2"": 12, ""two-stage-top3"": 3, ""two-stage-top5"": 1}","{""structured"": 30}","{""structured"": 30}",43.0

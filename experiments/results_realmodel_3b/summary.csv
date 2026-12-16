@@ -1,0 +1,5 @@
+mode,net,budget_util,top_k,summary_budget,msg_mode,runs,success_rate,mean_prompt_tokens,mean_latency_ms,cloud_calls,gold_retrieved_rate,routes,strategies,forms,codec_forms,mean_codec_tokens
+budget,wifi_lan,0.55,-50,40,,30,1.0,549.8,447.08,6,1.0,"{""cloud"": 6, ""edge"": 24}","{""two-stage-top1"": 14, ""two-stage-top2"": 12, ""two-stage-top3"": 3, ""two-stage-top5"": 1}","{""summary"": 30}",{},0.0
+budget,wifi_lan,0.55,3,40,,30,1.0,723.3,441.73,6,0.9667,"{""cloud"": 6, ""edge"": 24}","{""two-stage-top3"": 30}","{""summary"": 30}",{},0.0
+budget,wifi_lan,0.85,-50,40,,30,1.0,549.8,475.88,0,1.0,"{""edge"": 30}","{""two-stage-top1"": 14, ""two-stage-top2"": 12, ""two-stage-top3"": 3, ""two-stage-top5"": 1}","{""structured"": 30}",{},0.0
+budget,wifi_lan,0.85,3,40,,30,1.0,723.3,576.08,0,0.9667,"{""edge"": 30}","{""two-stage-top3"": 30}","{""structured"": 30}",{},0.0
