@@ -356,6 +356,35 @@ struct Index {
     }
   }
 
+  /**
+   * 从文件选择器返回的 URI 中取出可读的文件名。
+   *
+   * ⚠️ 必须做 URL 解码。系统选择器给的 URI 里，中文文件名是百分号编码的：
+   *     file://docs/storage/.../%E8%AF%BB%E4%B9%A6%E7%AC%94%E8%AE%B0.txt
+   * 直接截取最后一段会得到「%E8%AF%BB...」，用户看到的标题就是一串乱码。
+   * 这是实际踩到的问题（导入「读书笔记-分布式系统.txt」后标题显示成编码串）。
+   *
+   * decodeURIComponent 遇到非法的 % 序列会抛异常，所以要用 try 兜底：
+   * 解不出来就退回原串，至少还能看到文件名的一部分，而不是整条失败。
+   */
+  private fileNameFromUri(uri: string): string {
+    let raw: string = uri;
+    const slash = uri.lastIndexOf('/');
+    if (slash >= 0 && slash + 1 < uri.length) {
+      raw = uri.substring(slash + 1);
+    }
+    // 去掉查询串（有些 URI 会带 ?xxx）
+    const q = raw.indexOf('?');
+    if (q > 0) {
+      raw = raw.substring(0, q);
+    }
+    try {
+      return decodeURIComponent(raw);
+    } catch (e) {
+      return raw;
+    }
+  }
+
   private importFromUri(ctx: common.UIAbilityContext, uri: string): void {
     try {
       const text = readTextByUri(uri);
@@ -363,11 +392,7 @@ struct Index {
         this.fileStatus = '文件为空或无法读取';
         return;
       }
-      let name: string = uri;
-      const slash = uri.lastIndexOf('/');
-      if (slash >= 0 && slash + 1 < uri.length) {
-        name = uri.substring(slash + 1);
-      }
+      const name: string = this.fileNameFromUri(uri);
       this.svc.importDocument({ title: name, source: 'file', uri: uri, text: text })
         .then((r: ImportOutcome) => {
           this.fileStatus = r.message;
