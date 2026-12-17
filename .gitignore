@@ -145,3 +145,6 @@ projects/agentbudget4cj/bin/
 # 单次运行明细（146,940 行 / 53.8 MB）—— 只保留 experiments/ 一份，材料包内用 SUMMARY 就够
 deliverables/仓颉项目1.5/实验数据/results_noise/runs.csv
 
+
+# AtomGit 导出目录（推送到西安交大开源社区，不进 GitHub）
+atomgit-仓颉/
