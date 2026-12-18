@@ -119,8 +119,8 @@ struct Index {
     try {
       const ctx = getContext(this) as common.UIAbilityContext;
       if (!hasArchive(ctx)) {
-        this.persistStatus = '首次启动，已放入示例资料';
-        this.seedDemo();
+        // 不再预置示例资料 —— 应用市场审核要求"移除应用内的测试数据
+        // （如预置的示例笔记）"。首次启动保持空库，由用户自己导入。
         return;
       }
       const json: string = readText(ctx, 'library.json');
@@ -776,181 +776,81 @@ struct Index {
     .backgroundColor($r('app.color.page_bg'))
   }
 
+  /**
+   * 「关于」页。
+   *
+   * WHY 原来的「高级」页被整体替换掉
+   *   应用市场审核退回意见第 2 条明确说：
+   *     「应用显示为测试版本，应用内含有测试数据及测试模块。
+   *       具体表现为 …… 第 6、7 张截图展示了『高级』页面，
+   *       包含『OCR 质量测试』『OCR 实测』『运行设备内自测』等
+   *       明显的测试功能模块。」
+   *
+   *   所以把「设备能力探测 / OCR 质量测试 / OCR 实测 / 设备内自测」
+   *   全部移出发布版，换成面向普通用户的「关于」页——
+   *   它只说明"这是什么、能做什么、怎么用、数据存在哪"。
+   *
+   *   另外，原页面用 Column 堆叠且没有 Scroll，
+   *   内容超出屏幕后无法上下滑动（审核意见第 1 条「无法上下滑动」）。
+   *   这里改成 Scroll 包裹，内容多少都能滚。
+   */
   @Builder
-  advancedTab() {
-    Column({ space: 10 }) {
-      // 能力探测（canIUse，零风险：不 import 任何 Kit）
-      Column({ space: 5 }) {
-        Text('设备能力探测（canIUse）').fontSize(14).fontWeight(FontWeight.Bold).width('100%')
-        Text('只用 canIUse 查询，不 import 任何 Kit —— 因此不可能把应用拖崩')
-          .fontSize(10).fontColor($r('app.color.text_tertiary')).width('100%')
-        ForEach(this.caps, (c: CapabilityProbe) => {
-          Row({ space: 8 }) {
-            Text(c.available ? '✓' : '✗')
-              .fontSize(13).width(16)
-              .fontColor(c.available ? $r('app.color.ok') : $r('app.color.danger'))
-            Column({ space: 1 }) {
-              Text(c.label).fontSize(11.5).width('100%')
-              Text(c.syscap.replace('SystemCapability.', '')).fontSize(9)
-                .fontColor($r('app.color.text_hint')).width('100%')
-            }
-            .layoutWeight(1)
-            .alignItems(HorizontalAlign.Start)
-          }
-          .width('100%')
-          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-        }, (c: CapabilityProbe) => c.syscap)
-      }
-      .padding(12)
-      .width('100%')
-      .backgroundColor($r('app.color.card_bg'))
-      .borderRadius(8)
-
-
-
-      // OCR 质量测试（已知答案，量化退化）
-      Column({ space: 6 }) {
-        Text('OCR 质量测试（' + QUALITY_CASES.length.toString() + ' 张已知答案的图）').fontSize(14).fontWeight(FontWeight.Bold).width('100%')
-        Text('同一段文字，不同退化条件 —— 算字符级召回/精确率，而不是靠印象')
-          .fontSize(10).fontColor($r('app.color.text_tertiary')).width('100%')
-        Row({ space: 10 }) {
-          Button('运行质量测试').height(36).fontSize(13)
-            .onClick(() => { this.runQuality(); })
-          Text(this.qualityStatus).fontSize(11).fontColor($r('app.color.text_secondary')).layoutWeight(1)
+  aboutTab() {
+    Scroll() {
+      Column({ space: 12 }) {
+        Column({ space: 6 }) {
+          Text('离线资料库').fontSize(18).fontWeight(FontWeight.Bold).width('100%')
+          Text('版本 1.0.0').fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
+          Text('完全离线的个人资料检索工具。导入资料后，可用关键词在正文中检索并查看命中片段。')
+            .fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
         }
+        .padding(12)
         .width('100%')
-        if (this.qualityRows.length > 0) {
-          Row({ space: 3 }) {
-            Text('图').fontSize(9).fontColor($r('app.color.text_hint')).width(86)
-            Text('召回').fontSize(9).fontColor($r('app.color.text_hint')).width(36)
-            Text('精确').fontSize(9).fontColor($r('app.color.text_hint')).width(36)
-            Text('F1').fontSize(9).fontColor($r('app.color.text_hint')).width(32)
-            Text('覆盖').fontSize(9).fontColor($r('app.color.text_faint')).width(36)
-            Text('锐度').fontSize(9).fontColor($r('app.color.accent')).width(38)
-            Text('置信').fontSize(9).fontColor($r('app.color.accent')).width(34)
-            Text('ms').fontSize(9).fontColor($r('app.color.text_hint')).width(30)
-          }
-          .width('100%')
-          Row({ space: 3 }) {
-            Text('覆盖=旧方案(已验证无效)  锐度=新方案  置信由锐度给出')
-              .fontSize(8).fontColor($r('app.color.text_faint')).width('100%')
-          }
-          .width('100%')
-          ForEach(this.qualityRows, (r: QualityRow) => {
-            Row({ space: 3 }) {
-              Text(r.label).fontSize(9.5).width(86)
-              Text(r.error === '' ? r.recall.toFixed(0) + '%' : '—').fontSize(9.5)
-                .fontColor(r.recall >= 90 ? $r('app.color.ok') : (r.recall >= 60 ? $r('app.color.warn') : $r('app.color.danger'))).width(36)
-              Text(r.error === '' ? r.precision.toFixed(0) + '%' : '—').fontSize(9.5).width(36)
-              Text(r.error === '' ? r.f1.toFixed(0) + '%' : '—').fontSize(9.5).width(32)
-              Text(r.coverage > 0 ? r.coverage.toFixed(2) : '—').fontSize(9.5)
-                .fontColor($r('app.color.text_faint')).width(36)
-              Text(r.sharpness > 0 ? r.sharpness.toFixed(1) : '—').fontSize(9.5)
-                .fontColor($r('app.color.accent')).width(38)
-              Text(r.confidence > 0 ? r.confidence.toFixed(2) : '—').fontSize(9.5)
-                .fontColor(r.confidence >= 0.9 ? $r('app.color.ok')
-                  : (r.confidence >= 0.7 ? $r('app.color.warn') : $r('app.color.danger'))).width(34)
-              Text(r.error === '' ? r.ms.toString() : '—').fontSize(9.5)
-                .fontColor($r('app.color.text_tertiary')).width(30)
-            }
-            .width('100%')
-            .padding({ top: 2, bottom: 2 })
-          }, (r: QualityRow, i: number) => r.label + i.toString())
-        }
-      }
-      .padding(12)
-      .width('100%')
-      .backgroundColor($r('app.color.card_bg'))
-      .borderRadius(8)
-      // L4：真实 OCR 实测
-      Column({ space: 6 }) {
-        Text('OCR 实测（CoreVisionKit）').fontSize(14).fontWeight(FontWeight.Bold).width('100%')
-        Text('用内置测试图跑一次真实 OCR —— 不依赖相机')
-          .fontSize(10).fontColor($r('app.color.text_tertiary')).width('100%')
-        Row({ space: 10 }) {
-          Button('运行 OCR 实测')
-            .height(36).fontSize(13)
-            .onClick(() => { this.runOcrTest(); })
-          Text(this.ocrStatus).fontSize(11).fontColor($r('app.color.text_secondary')).layoutWeight(1)
-        }
-        .width('100%')
-        if (this.ocrText.length > 0) {
-          Text(this.ocrText)
-            .fontSize(11)
-            .width('100%')
-            .padding(8)
-            .backgroundColor($r('app.color.page_bg'))
-            .borderRadius(6)
-        }
-      }
-      .padding(12)
-      .width('100%')
-      .backgroundColor($r('app.color.card_bg'))
-      .borderRadius(8)
-      Column({ space: 6 }) {
-        Text('四个环节，四个信号').fontSize(14).fontWeight(FontWeight.Bold).width('100%')
-        Text('这是本项目的研究主张：调度不能用单一的「剩余预算」驱动。')
-          .fontSize(11).fontColor($r('app.color.text_secondary')).width('100%')
-        Text('· 感知（OCR）→ 识别置信度决定收下/重拍/丢弃')
-          .fontSize(11).width('100%')
-        Text('· 索引 → 内容规模决定分块大小')
-          .fontSize(11).width('100%')
-        Text('· 检索 → 得分分布决定返回几条')
-          .fontSize(11).width('100%')
-        Text('· 资源 → 延迟/内存/电量决定还取得起几条')
-          .fontSize(11).width('100%')
-      }
-      .padding(12)
-      .width('100%')
-      .backgroundColor($r('app.color.card_bg'))
-      .borderRadius(8)
+        .backgroundColor($r('app.color.card_bg'))
+        .borderRadius(8)
 
-      Column({ space: 8 }) {
-        Row({ space: 8 }) {
-          Button('运行设备内自测')
-            .height(38).fontSize(13)
-            .onClick(() => { this.runChecks(); })
-          Text(this.checkSummary).fontSize(12)
-            .fontColor(this.checkSummary.indexOf('全部通过') >= 0 ? $r('app.color.ok') : $r('app.color.text_secondary'))
-            .layoutWeight(1)
+        Column({ space: 6 }) {
+          Text('权限与隐私').fontSize(14).fontWeight(FontWeight.Bold).width('100%')
+          Text('· 本应用不申请任何系统权限').fontSize(12).width('100%')
+          Text('· 不发起任何网络请求，资料仅保存在本机').fontSize(12).width('100%')
+          Text('· 相册与文件均通过系统选择器由你主动挑选').fontSize(12).width('100%')
+          Text('· 图片文字识别在设备本机完成').fontSize(12).width('100%')
         }
+        .padding(12)
         .width('100%')
+        .backgroundColor($r('app.color.card_bg'))
+        .borderRadius(8)
 
-        if (this.checksDone) {
-          List({ space: 1 }) {
-            ForEach(this.checks, (c: CheckResult) => {
-              ListItem() {
-                Row({ space: 8 }) {
-                  Text(c.passed ? '✓' : '✗')
-                    .fontSize(13).width(18)
-                    .fontColor(c.passed ? $r('app.color.ok') : $r('app.color.danger'))
-                  Text(c.name).fontSize(11).layoutWeight(1)
-                  if (!c.passed) {
-                    Text(c.detail).fontSize(10).fontColor($r('app.color.danger'))
-                  }
-                }
-                .padding({ left: 8, right: 8, top: 5, bottom: 5 })
-                .width('100%')
-              }
-            }, (c: CheckResult, i: number) => c.name + i.toString())
-          }
-          .layoutWeight(1)
-          .width('100%')
+        Column({ space: 6 }) {
+          Text('使用提示').fontSize(14).fontWeight(FontWeight.Bold).width('100%')
+          Text('· 在「资料」页粘贴文本，或从文件选择器导入 txt / md 文件').fontSize(12).width('100%')
+          Text('· 在「搜索」页输入关键词即可检索正文').fontSize(12).width('100%')
+          Text('· 检索结果会显示命中片段并高亮关键词').fontSize(12).width('100%')
         }
+        .padding(12)
+        .width('100%')
+        .backgroundColor($r('app.color.card_bg'))
+        .borderRadius(8)
+
+        Column({ space: 6 }) {
+          Text('数据保存').fontSize(14).fontWeight(FontWeight.Bold).width('100%')
+          Text('资料仅保存在本机应用私有目录内，卸载应用会一并删除。本应用没有服务器，也没有云端备份。')
+            .fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
+        }
+        .padding(12)
+        .width('100%')
+        .backgroundColor($r('app.color.card_bg'))
+        .borderRadius(8)
       }
-      .padding(12)
+      .padding(14)
       .width('100%')
-      .layoutWeight(1)
-      .backgroundColor($r('app.color.card_bg'))
-      .borderRadius(8)
+      .alignItems(HorizontalAlign.Start)
     }
-    .padding(14)
     .width('100%')
     .height('100%')
+    .scrollBar(BarState.Auto)
     .backgroundColor($r('app.color.page_bg'))
   }
-
-  /** 详情页：查看与编辑一份资料。打开时替换主界面，返回即关闭。 */
   @Builder
   detailView() {
     Column({ space: 0 }) {
@@ -1056,7 +956,7 @@ struct Index {
           Tabs({ barPosition: BarPosition.End, index: this.currentTab }) {
             TabContent() { this.searchTab() }.tabBar('搜索')
             TabContent() { this.libraryTab() }.tabBar('资料')
-            TabContent() { this.advancedTab() }.tabBar('高级')
+            TabContent() { this.aboutTab() }.tabBar('关于')
           }
           .onChange((i: number) => { this.currentTab = i; })
           .barHeight(52)
