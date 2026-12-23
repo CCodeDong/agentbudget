@@ -18,6 +18,9 @@
 
 /** 一份被导入的资料（一张照片、一个 PDF、一段文本）。 */
 export interface DocItem {
+  favorite?: boolean;
+  category?: string;
+  tags?: string[];
   /** 稳定 id，入库后不变。 */
   id: string;
   /** 显示名（文件名或用户命名）。 */
@@ -92,6 +95,7 @@ export interface Span {
 
 /** 检索选项。`topK` 由预算决策给出，不在这里写死。 */
 export interface SearchOptions {
+  ocrFallback?: boolean;
   /** 返回多少条。<=0 表示由得分分布自适应决定。 */
   topK: number;
   /** 最少返回几条（自适应时作为下界）。 */
@@ -109,6 +113,22 @@ export interface SearchOptions {
    * 这个顺序是刻意选的 —— 若在 k 之前合并，"按得分断层决定 k"的语义就变了。
    */
   mergeAdjacent?: boolean;
+  /**
+   * 标题检索权重。未设或 <= 0 时不索引标题（保持旧行为）。
+   * > 0 时标题进入索引，命中的标题得分乘以该权重加到同文档的候选上；
+   * 若一份资料只有标题命中，则返回一条标题命中（文本为标题）。
+   */
+  titleWeight?: number;
+  /**
+   * 是否做别名/缩写扩展（默认关闭）。开启后在查询后追加别名表里的
+   * 全称/缩写词项，例如 LRU → 最近最少使用。
+   */
+  expandAliases?: boolean;
+  /**
+   * 是否对编号类查询词（含数字、长度 >= 2，如 AB923、301）做精确命中加权。
+   * 默认关闭；开启后命中了该编号的块获得 EXACT_ID_BOOST 加分。
+   */
+  exactIdBoost?: boolean;
 }
 
 /** 检索结果，含决策依据，便于向用户解释。 */

@@ -94,3 +94,24 @@ export function terms(text: string, keepUnigram: boolean = true): string[] {
   }
   return out;
 }
+
+/**
+ * 是否是「编号类」词项：长度至少 2 且含数字。
+ *
+ * 用途：
+ *   1. 检索时对编号做精确命中加权（AB923、301、205 这类用户记得最牢的线索）；
+ *   2. 资料关联时把共享编号当作「同一事项」的强信号。
+ * 判定只依赖词项本身，不依赖上下文，所以同一规则可用于索引、关联和对照。
+ */
+export function isIdentifierTerm(term: string): boolean {
+  if (term.length < 2) {
+    return false;
+  }
+  for (let i = 0; i < term.length; i++) {
+    const c = term.charCodeAt(i);
+    if (c >= 48 && c <= 57) {
+      return true;
+    }
+  }
+  return false;
+}

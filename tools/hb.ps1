@@ -49,7 +49,7 @@ if (-not (Test-Path $src)) {
     exit 2
 }
 
-$dev = 'D:\develop\DevEco Studio'
+$dev = 'D:\DevEco\DevEco Studio'
 foreach ($p in @("$dev\tools\hvigor\bin\hvigorw.bat", "$dev\tools\ohpm\bin\ohpm.bat",
                  "$dev\tools\node\node.exe", "$dev\sdk")) {
     if (-not (Test-Path $p)) { Write-Host "[hb] ERROR: missing toolchain component: $p"; exit 2 }
@@ -108,7 +108,7 @@ $env:npm_config_cache  = $nc
 $env:npm_config_prefix = Join-Path $hh 'npm-global'
 $env:npm_config_registry = 'https://registry.npmmirror.com/'
 $env:DEVECO_SDK_HOME   = Join-Path $dev 'sdk'
-$env:Path = "$dev\tools\node;$dev\tools\ohpm\bin;$dev\tools\hvigor\bin;$env:Path"
+$env:Path = "$dev\tools\node;$dev\tools\ohpm\bin;$dev\tools\hvigor\bin;$dev\jbr\bin;$env:Path"
 
 Push-Location $dst
 $code = 0
