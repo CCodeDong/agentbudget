@@ -1,5 +1,5 @@
 {
-  "python": "3.15.1",
+  "python": "3.13.9",
   "platform": "Windows 11",
   "suites": [
     {
@@ -243,6 +243,353 @@
       "runs_csv_sha256_16": "27143f3460b500d6"
     },
     {
+      "out": "results_alpha/decision/lex_hard",
+      "why": "§6.7 (docs/24) — lexical alpha grid on the hard set, controls.",
+      "args": [
+        "--tasks",
+        "hard",
+        "--modes",
+        "budget",
+        "--nets",
+        "wifi",
+        "--utils",
+        "0.55",
+        "--ks",
+        "-50,-51,-55,-60,-70,1,2,3,5",
+        "--model",
+        "mock-small-model"
+      ],
+      "script": "experiment.py",
+      "historical": false,
+      "external": false,
+      "runs": 288,
+      "runs_csv_sha256_16": "8efeac218d3531ef"
+    },
+    {
+      "out": "results_alpha/decision/lowsignal_hard",
+      "why": "§6.7 (docs/24) — lowsignal widens only the no-signal tasks.",
+      "args": [
+        "--tasks",
+        "hard",
+        "--modes",
+        "budget",
+        "--nets",
+        "wifi",
+        "--utils",
+        "0.55",
+        "--ks",
+        "-50,-51,-55,-60,-70,1,2,3,5",
+        "--model",
+        "mock-small-model",
+        "--policy",
+        "lowsignal"
+      ],
+      "script": "experiment.py",
+      "historical": false,
+      "external": false,
+      "runs": 288,
+      "runs_csv_sha256_16": "da5850f4f017ab1d"
+    },
+    {
+      "out": "results_alpha/decision/rrf_hard",
+      "why": "§6.7 (docs/24) — RRF ordering, lexical k (sem-weight 0).",
+      "args": [
+        "--tasks",
+        "hard",
+        "--modes",
+        "budget",
+        "--nets",
+        "wifi",
+        "--utils",
+        "0.55",
+        "--ks",
+        "-50,-51,-55,-60,-70,1,2,3,5",
+        "--model",
+        "mock-small-model",
+        "--policy",
+        "rrf",
+        "--semantic",
+        "--sem-weight",
+        "0"
+      ],
+      "script": "experiment.py",
+      "historical": false,
+      "external": false,
+      "runs": 288,
+      "runs_csv_sha256_16": "81b97441a0266f37"
+    },
+    {
+      "out": "results_alpha/decision/rrf_lowsignal_hard",
+      "why": "§6.7 (docs/24) — the probe-found combination: RRF + lowsignal.",
+      "args": [
+        "--tasks",
+        "hard",
+        "--modes",
+        "budget",
+        "--nets",
+        "wifi",
+        "--utils",
+        "0.55",
+        "--ks",
+        "-50,-51,-55,-60,-70,1,2,3,5",
+        "--model",
+        "mock-small-model",
+        "--policy",
+        "rrf,lowsignal",
+        "--semantic",
+        "--sem-weight",
+        "0"
+      ],
+      "script": "experiment.py",
+      "historical": false,
+      "external": false,
+      "runs": 288,
+      "runs_csv_sha256_16": "250309e034432aaf"
+    },
+    {
+      "out": "results_alpha/decision/lex_en",
+      "why": "§6.7 (docs/24) — baseline no-regression, lexical.",
+      "args": [
+        "--tasks",
+        "en",
+        "--modes",
+        "budget",
+        "--nets",
+        "wifi",
+        "--utils",
+        "0.55",
+        "--ks",
+        "-50,-60,-70,2",
+        "--model",
+        "mock-small-model"
+      ],
+      "script": "experiment.py",
+      "historical": false,
+      "external": false,
+      "runs": 120,
+      "runs_csv_sha256_16": "8fe61f3478ef66f8"
+    },
+    {
+      "out": "results_alpha/decision/rrf_en",
+      "why": "§6.7 (docs/24) — baseline no-regression, RRF.",
+      "args": [
+        "--tasks",
+        "en",
+        "--modes",
+        "budget",
+        "--nets",
+        "wifi",
+        "--utils",
+        "0.55",
+        "--ks",
+        "-50,-60,-70,2",
+        "--model",
+        "mock-small-model",
+        "--policy",
+        "rrf",
+        "--semantic",
+        "--sem-weight",
+        "0"
+      ],
+      "script": "experiment.py",
+      "historical": false,
+      "external": false,
+      "runs": 120,
+      "runs_csv_sha256_16": "c7a03283ef75cc37"
+    },
+    {
+      "out": "results_alpha/decision/lex_para",
+      "why": "§6.7 (docs/24) — paraphrase set, lexical.",
+      "args": [
+        "--tasks",
+        "para",
+        "--modes",
+        "budget",
+        "--nets",
+        "wifi",
+        "--utils",
+        "0.55",
+        "--ks",
+        "-50,-60,-70,2",
+        "--model",
+        "mock-small-model"
+      ],
+      "script": "experiment.py",
+      "historical": false,
+      "external": false,
+      "runs": 48,
+      "runs_csv_sha256_16": "72799c117faefacd"
+    },
+    {
+      "out": "results_alpha/decision/rrf_para",
+      "why": "§6.7 (docs/24) — paraphrase set, RRF.",
+      "args": [
+        "--tasks",
+        "para",
+        "--modes",
+        "budget",
+        "--nets",
+        "wifi",
+        "--utils",
+        "0.55",
+        "--ks",
+        "-50,-60,-70,2",
+        "--model",
+        "mock-small-model",
+        "--policy",
+        "rrf",
+        "--semantic",
+        "--sem-weight",
+        "0"
+      ],
+      "script": "experiment.py",
+      "historical": false,
+      "external": false,
+      "runs": 48,
+      "runs_csv_sha256_16": "331188aad03d4c36"
+    },
+    {
+      "out": "results_alpha/decision/lex_zh",
+      "why": "§6.7 (docs/24) — Chinese set, lexical.",
+      "args": [
+        "--tasks",
+        "zh",
+        "--modes",
+        "budget",
+        "--nets",
+        "wifi",
+        "--utils",
+        "0.55",
+        "--ks",
+        "-50,-60,-70,2",
+        "--model",
+        "mock-small-model"
+      ],
+      "script": "experiment.py",
+      "historical": false,
+      "external": false,
+      "runs": 120,
+      "runs_csv_sha256_16": "ff5054f52100121d"
+    },
+    {
+      "out": "results_alpha/decision/rrf_zh",
+      "why": "§6.7 (docs/24) — Chinese set, RRF.",
+      "args": [
+        "--tasks",
+        "zh",
+        "--modes",
+        "budget",
+        "--nets",
+        "wifi",
+        "--utils",
+        "0.55",
+        "--ks",
+        "-50,-60,-70,2",
+        "--model",
+        "mock-small-model",
+        "--policy",
+        "rrf",
+        "--semantic",
+        "--sem-weight",
+        "0"
+      ],
+      "script": "experiment.py",
+      "historical": false,
+      "external": false,
+      "runs": 120,
+      "runs_csv_sha256_16": "1120539ef91c0e2a"
+    },
+    {
+      "out": "results_alpha/e2e/lex_hard",
+      "why": "§6.7 (docs/24) — lexical control, Qwen2.5-7B single-turn.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 32,
+      "runs_csv_sha256_16": "eca15d5abe98ba99"
+    },
+    {
+      "out": "results_alpha/e2e/rrf_hard",
+      "why": "§6.7 (docs/24) — RRF alpha 50/60/2 on the hard set, 7B.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 96,
+      "runs_csv_sha256_16": "629eae71cf79544a"
+    },
+    {
+      "out": "results_alpha/e2e/rrf_lowsignal_hard",
+      "why": "§6.7 (docs/24) — RRF+lowsignal on the hard set, 7B.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 64,
+      "runs_csv_sha256_16": "a0a37b425dcdd7f8"
+    },
+    {
+      "out": "results_alpha/e2e/lex_en",
+      "why": "§6.7 (docs/24) — baseline no-regression, 7B.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 30,
+      "runs_csv_sha256_16": "3249d0cec25e3dee"
+    },
+    {
+      "out": "results_alpha/e2e/rrf_en",
+      "why": "§6.7 (docs/24) — baseline no-regression, RRF, 7B.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 90,
+      "runs_csv_sha256_16": "5081d7e66b2a1934"
+    },
+    {
+      "out": "results_alpha/e2e/rrf_lowsignal_en",
+      "why": "§6.7 (docs/24) — baseline no-regression, RRF+lowsignal, 7B.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 60,
+      "runs_csv_sha256_16": "0438b67599890dea"
+    },
+    {
+      "out": "results_alpha/e2e/lex_para",
+      "why": "§6.7 (docs/24) — paraphrase no-regression, 7B.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 12,
+      "runs_csv_sha256_16": "046fdd8cfde2bd33"
+    },
+    {
+      "out": "results_alpha/e2e/rrf_para",
+      "why": "§6.7 (docs/24) — paraphrase no-regression, RRF, 7B.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 36,
+      "runs_csv_sha256_16": "d2829f8f7e47b346"
+    },
+    {
+      "out": "results_alpha/e2e/rrf_lowsignal_para",
+      "why": "§6.7 (docs/24) — paraphrase no-regression, RRF+lowsignal, 7B.",
+      "args": null,
+      "script": "experiment.py",
+      "historical": false,
+      "external": true,
+      "runs": 24,
+      "runs_csv_sha256_16": "4bc703f9f700faf1"
+    },
+    {
       "out": "results_realmodel",
       "why": "§9 (docs/18) — single-step against Qwen2.5-7B via Ollama.",
       "args": null,
@@ -390,6 +737,9 @@
       "label": "token estimator audit"
     },
     {
+      "label": "alpha sweep report"
+    },
+    {
       "label": "figures"
     },
     {
@@ -411,5 +761,5 @@
       "sha256_16": "35e20d7f16215e18"
     }
   ],
-  "total_runs": 153990
+  "total_runs": 156162
 }

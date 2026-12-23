@@ -1,0 +1,17 @@
+taskset,variant,n,gold,rate,mean_k,tool_tokens
+baseline,lexical,30,30,1.0,1.733,319.4
+baseline,rrf,30,30,1.0,1.733,319.1
+baseline,blend50,30,30,1.0,3.2,442.2
+baseline,rrf+blend50,30,30,1.0,3.2,441.3
+hard,lexical,32,12,0.375,2.875,418.8
+hard,rrf,32,16,0.5,2.875,418.5
+hard,blend50,32,26,0.8125,5.031,594.7
+hard,rrf+blend50,32,25,0.7812,5.031,594.9
+para,lexical,12,10,0.8333,4.167,532.4
+para,rrf,12,12,1.0,4.167,530.8
+para,blend50,12,10,0.8333,8,829.6
+para,rrf+blend50,12,10,0.8333,8,828.2
+zh,lexical,30,30,1.0,2.2,367.7
+zh,rrf,30,30,1.0,2.2,366.0
+zh,blend50,30,30,1.0,3.167,446.8
+zh,rrf+blend50,30,30,1.0,3.167,446.0

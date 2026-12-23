@@ -1,0 +1,2 @@
+mode,net,budget_util,top_k,summary_budget,msg_mode,runs,success_rate,mean_prompt_tokens,mean_latency_ms,cloud_calls,gold_retrieved_rate,routes,strategies,forms,codec_forms,mean_codec_tokens
+budget,wifi_lan,0.55,-50,40,,32,0.125,782.3,1288.32,10,0.8125,"{""edge"": 22, ""cloud"": 10}","{""two-stage-top8"": 12, ""two-stage-top3"": 7, ""two-stage-top5"": 4, ""two-stage-top4"": 3, ""two-stage-top2"": 6}","{""summary"": 32}",{},0.0

@@ -351,6 +351,167 @@ public func testSqueezeDropsSchemasToFitTheMessageReserve() {
     @Expect(p.toolReason.contains("squeezed"), true)
 }
 
+// ---------------------------------------------------------------------------
+// Semantic blending (docs/22)
+// ---------------------------------------------------------------------------
+
+func semPool(): ToolPool {
+    let pool = ToolPool()
+    // Two tools with no lexical evidence for the query "zzz".
+    pool.add(ToolSpec("a.any", "nothing relevant", [], "{}"))
+    pool.add(ToolSpec("b.any", "nothing relevant", [], "{}"))
+    return pool
+}
+
+@Test
+public func testSemanticWeightZeroIsIdentity() {
+    let pool = semPool()
+    let vec = ArrayList<Int64>()
+    vec.add(0)
+    vec.add(100)
+    pool.setSemantic(0, vec)
+    @Expect(pool.scoreAll("zzz")[0], 0)
+    @Expect(pool.scoreAll("zzz")[1], 0)
+}
+
+@Test
+public func testSemanticWeightHundredUsesSemanticOnly() {
+    let pool = semPool()
+    let vec = ArrayList<Int64>()
+    vec.add(10)
+    vec.add(90)
+    pool.setSemantic(100, vec)
+    let s = pool.scoreAll("zzz")
+    @Expect(s[0], 10)
+    @Expect(s[1], 90)
+}
+
+@Test
+public func testSemanticBlendScalesLexicalToHundred() {
+    let pool = semPool()
+    // "relevant" scores +3 for both tools; at w=50 lexical 30 blends with sem.
+    let vec = ArrayList<Int64>()
+    vec.add(0)
+    vec.add(100)
+    pool.setSemantic(50, vec)
+    let s = pool.scoreAll("relevant")
+    @Expect(s[0], 15) // (50*30 + 50*0) / 100
+    @Expect(s[1], 65) // (50*30 + 50*100) / 100
+}
+
+@Test
+public func testSemanticClampsOutOfRangeAndShortVectors() {
+    let pool = semPool()
+    let vec = ArrayList<Int64>()
+    vec.add(-50)
+    vec.add(999)
+    pool.setSemantic(100, vec)
+    let s = pool.scoreAll("zzz")
+    @Expect(s[0], 0)
+    @Expect(s[1], 100)
+    // A vector shorter than the pool must not crash or leak stale scores.
+    let short = ArrayList<Int64>()
+    short.add(40)
+    pool.setSemantic(100, short)
+    let s2 = pool.scoreAll("zzz")
+    @Expect(s2[0], 40)
+    @Expect(s2[1], 0)
+}
+
+@Test
+public func testSemanticAffectsKAndSelectionConsistently() {
+    let pool = semPool()
+    let vec = ArrayList<Int64>()
+    vec.add(10)
+    vec.add(90)
+    pool.setSemantic(100, vec)
+    let picked = pool.selectTopK("zzz", 1)
+    @Expect(picked[0].name, "b.any")
+    let scores = pool.scoreAll("zzz")
+    @Expect(scores[1], 90)
+}
+
+@Test
+public func testSemanticVectorParsing() {
+    let v = parseSemVec("0,55,100")
+    @Expect(v.size, 3)
+    @Expect(v[1], 55)
+    let bad = parseSemVec("x,7")
+    @Expect(bad[0], 0)
+    @Expect(bad[1], 7)
+}
+
+func rrfPool(): ToolPool {
+    // All three tools tie lexically on "zzz"; only the semantic vector differs.
+    let pool = ToolPool()
+    pool.add(ToolSpec("a.any", "zzz helper", [], "{}"))
+    pool.add(ToolSpec("b.any", "zzz helper", [], "{}"))
+    pool.add(ToolSpec("c.any", "zzz helper", [], "{}"))
+    return pool
+}
+
+@Test
+public func testRankFusionKeepsLexicalKButChangesOrder() {
+    let pool = rrfPool()
+    let vec = ArrayList<Int64>()
+    vec.add(0)
+    vec.add(0)
+    vec.add(100)
+    pool.setSemantic(0, vec) // weight 0: k must stay lexical
+    pool.setRankFusion(true)
+    let lexical = pool.scoreAll("zzz")
+    @Expect(lexical[0], 3) // scoreAll is untouched by rank fusion
+    let picked = pool.selectTopK("zzz", 1)
+    @Expect(picked[0].name, "c.any")
+}
+
+@Test
+public func testRankFusionOffIgnoresSemanticOrder() {
+    let pool = rrfPool()
+    let vec = ArrayList<Int64>()
+    vec.add(0)
+    vec.add(0)
+    vec.add(100)
+    pool.setSemantic(0, vec)
+    let picked = pool.selectTopK("zzz", 1)
+    @Expect(picked[0].name, "a.any") // pool order still wins
+}
+
+@Test
+public func testRankFusionDisabledWhenNoLexicalSignal() {
+    // All-zero lexical scores: semantic ranking alone is arbitrary here, so the
+    // pool order must survive (baseline 30 -> 29 without this guard).
+    let pool = semPool()
+    pool.add(ToolSpec("c.any", "nothing relevant", [], "{}"))
+    let vec = ArrayList<Int64>()
+    vec.add(0)
+    vec.add(0)
+    vec.add(100)
+    pool.setSemantic(0, vec)
+    pool.setRankFusion(true)
+    let picked = pool.selectTopK("zzz", 1)
+    @Expect(picked[0].name, "a.any")
+}
+
+@Test
+public func testSqueezeReserveDropsSchemasEarlier() {
+    let pool = widePool(8)
+    let net = NetState(NetTier.Wifi, 20, false, true)
+    let l = Ledger(Budget(200, 60000, 10, 50000))
+    l.charge(120, 0, 0, 0) // 80 tokens left
+
+    let small = BudgetScheduler(-50)
+    small.setSqueezeMode(true) // default reserve 8
+    let a = small.plan("zzz qqq", 0.5, pool, net, l)
+
+    let large = BudgetScheduler(-50)
+    large.setSqueezeMode(true)
+    large.setSqueezeReserve(128)
+    let b = large.plan("zzz qqq", 0.5, pool, net, l)
+    @Expect(b.kUsed <= a.kUsed, true)
+    @Expect(b.toolReason.contains("squeezed"), true)
+}
+
 @Test
 public func testPolicyFlagParsing() {
     @Expect(hasFlag("tie,lowsignal", "tie"), true)

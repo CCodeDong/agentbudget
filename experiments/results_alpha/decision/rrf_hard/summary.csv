@@ -1,0 +1,10 @@
+mode,net,budget_util,top_k,summary_budget,msg_mode,runs,success_rate,mean_k_used,mean_engine_tool_tokens,mean_prompt_tokens,mean_latency_ms,cloud_calls,gold_retrieved_rate,routes,strategies,forms,codec_forms,mean_codec_tokens
+budget,wifi_lan,0.55,-70,40,,32,0.25,2.469,383.2,466.8,467.37,10,0.375,"{""edge"": 22, ""cloud"": 10}","{""two-stage-top5"": 9, ""two-stage-top1"": 12, ""two-stage-top2"": 11}","{""summary"": 32}",{},0.0
+budget,wifi_lan,0.55,-60,40,,32,0.25,2.531,388.0,472,469.04,10,0.4062,"{""edge"": 22, ""cloud"": 10}","{""two-stage-top5"": 9, ""two-stage-top1"": 11, ""two-stage-top3"": 1, ""two-stage-top2"": 11}","{""summary"": 32}",{},0.0
+budget,wifi_lan,0.55,-55,40,,32,0.25,2.531,388.0,472,468.91,10,0.4062,"{""edge"": 22, ""cloud"": 10}","{""two-stage-top5"": 9, ""two-stage-top1"": 11, ""two-stage-top3"": 1, ""two-stage-top2"": 11}","{""summary"": 32}",{},0.0
+budget,wifi_lan,0.55,-51,40,,32,0.25,2.531,388.0,472,469.92,10,0.4062,"{""edge"": 22, ""cloud"": 10}","{""two-stage-top5"": 9, ""two-stage-top1"": 11, ""two-stage-top3"": 1, ""two-stage-top2"": 11}","{""summary"": 32}",{},0.0
+budget,wifi_lan,0.55,-50,40,,32,0.25,2.875,418.5,505.2,481.1,10,0.5,"{""edge"": 22, ""cloud"": 10}","{""two-stage-top5"": 10, ""two-stage-top1"": 5, ""two-stage-top2"": 14, ""two-stage-top3"": 3}","{""summary"": 32}",{},0.0
+budget,wifi_lan,0.55,1,40,,32,0.25,1,255.1,327.1,418.2,10,0.25,"{""edge"": 22, ""cloud"": 10}","{""two-stage-top1"": 32}","{""summary"": 32}",{},0.0
+budget,wifi_lan,0.55,2,40,,32,0.2188,2,340.2,420.2,453.27,10,0.4375,"{""edge"": 22, ""cloud"": 10}","{""two-stage-top2"": 32}","{""summary"": 32}",{},0.0
+budget,wifi_lan,0.55,3,40,,32,0.1875,3,429.6,517.3,485.23,10,0.5,"{""edge"": 22, ""cloud"": 10}","{""two-stage-top3"": 32}","{""summary"": 32}",{},0.0
+budget,wifi_lan,0.55,5,40,,32,0.1875,5,604.0,707.4,552.93,10,0.6562,"{""edge"": 22, ""cloud"": 10}","{""two-stage-top5"": 32}","{""summary"": 32}",{},0.0

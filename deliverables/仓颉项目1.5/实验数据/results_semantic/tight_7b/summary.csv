@@ -1,0 +1,5 @@
+mode,net,budget_util,top_k,summary_budget,msg_mode,runs,success_rate,mean_prompt_tokens,mean_latency_ms,cloud_calls,gold_retrieved_rate,routes,strategies,forms,codec_forms,mean_codec_tokens
+budget,wifi_lan,0.45,-50,40,auto,30,0.6667,820.5,1452.8,6,1.0,"{""cloud"": 6, ""edge"": 24}","{""two-stage-top1"": 14, ""two-stage-top2"": 12, ""two-stage-top3"": 3, ""two-stage-top5"": 1}","{""summary"": 30}","{""structured"": 19, ""summary"": 11}",35.6
+budget,wifi_lan,0.45,-50,40,budget,30,0.9667,827.4,1588.85,6,1.0,"{""cloud"": 6, ""edge"": 24}","{""two-stage-top1"": 14, ""two-stage-top2"": 12, ""two-stage-top3"": 3, ""two-stage-top5"": 1}","{""summary"": 30}","{""structured"": 30}",40.5
+budget,wifi_lan,0.85,-50,40,auto,30,0.6333,820.5,1294.53,0,1.0,"{""edge"": 30}","{""two-stage-top1"": 14, ""two-stage-top2"": 12, ""two-stage-top3"": 3, ""two-stage-top5"": 1}","{""structured"": 30}","{""structured"": 20, ""summary"": 10}",35.8
+budget,wifi_lan,0.85,-50,40,budget,30,0.9667,827.4,1707.46,0,1.0,"{""edge"": 30}","{""two-stage-top1"": 14, ""two-stage-top2"": 12, ""two-stage-top3"": 3, ""two-stage-top5"": 1}","{""structured"": 30}","{""structured"": 30}",40.5

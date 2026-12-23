@@ -155,3 +155,7 @@ atomgit-仓颉/
 projects/*/cov_output/
 projects/*/coverage_html/
 projects/*/0-std.testrunner.gcda
+
+# E1 真实模型实验：全量逐次转录约 16MB 留本地；
+# 仓库只收 raw_failures.zip（全部失败样本）+ raw_samples/（成功抽样）
+experiments/e1_real_models/raw/

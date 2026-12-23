@@ -1,0 +1,21 @@
+[
+  {
+    "mode": "budget",
+    "net": "wifi_lan",
+    "budget_util": 0.55,
+    "top_k": -50,
+    "summary_budget": 40,
+    "msg_mode": null,
+    "runs": 32,
+    "success_rate": 0.125,
+    "mean_prompt_tokens": 782.3,
+    "mean_latency_ms": 1288.32,
+    "cloud_calls": 10,
+    "gold_retrieved_rate": 0.8125,
+    "routes": "{\"edge\": 22, \"cloud\": 10}",
+    "strategies": "{\"two-stage-top8\": 12, \"two-stage-top3\": 7, \"two-stage-top5\": 4, \"two-stage-top4\": 3, \"two-stage-top2\": 6}",
+    "forms": "{\"summary\": 32}",
+    "codec_forms": "{}",
+    "mean_codec_tokens": 0.0
+  }
+]

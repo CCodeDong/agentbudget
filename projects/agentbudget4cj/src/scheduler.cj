@@ -126,6 +126,10 @@ public class BudgetScheduler <: Scheduler {
     private var lowSignalMode: Bool = false
     private var elbowMode: Bool = false
     private var squeezeMode: Bool = false
+    // Tokens reserved for the inter-agent message when deciding how many
+    // schemas fit. The historical 8 is a lower bound; tighter budgets need a
+    // real reserve (docs/23).
+    private var squeezeReserve: Int64 = 8
     // Per-plan observations, exposed through the plan reason.
     private var lastLowSignal: Bool = false
     private var lastSqueezed: Bool = false
@@ -140,6 +144,14 @@ public class BudgetScheduler <: Scheduler {
 
     public func setSqueezeMode(on: Bool): Unit {
         this.squeezeMode = on
+    }
+
+    public func setSqueezeReserve(n: Int64): Unit {
+        var r = n
+        if (r < 8) {
+            r = 8
+        }
+        this.squeezeReserve = r
     }
 
     public func setTokenNoise(pct: Int64, seed: Int64): Unit {
@@ -423,7 +435,7 @@ public class BudgetScheduler <: Scheduler {
             // more than exposing one fewer schema.
             if (this.squeezeMode && tokensLeft > 0) {
                 var guard: Int64 = 0
-                while (k > 1 && estimateTokens(toolContext) + 8 > tokensLeft && guard < 8) {
+                while (k > 1 && estimateTokens(toolContext) + this.squeezeReserve > tokensLeft && guard < 8) {
                     k -= 1
                     toolContext = pool.stagedSchemas(query, k)
                     this.lastSqueezed = true

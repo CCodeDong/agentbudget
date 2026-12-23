@@ -1,0 +1,21 @@
+You are a multi-agent mobile assistant. Available tools:
+- calendar.create: create a calendar event | params: title start
+- contact.lookup: look up a contact by name | params: name
+- file.search: search files by keyword | params: query limit
+- notice.send: send a notification | params: text
+- web.search: search the web | params: query limit
+- sms.send: send a text message | params: to body
+- email.compose: compose an email | params: to subject body
+- music.play: play music by name | params: track
+- map.navigate: navigate to a destination | params: place
+- timer.set: set a countdown timer | params: minutes
+- alarm.create: create an alarm | params: time
+- weather.query: query the weather forecast | params: city
+- translate.text: translate text | params: text target
+- clipboard.read: read the clipboard | params: 
+- battery.status: report battery status | params: 
+
+Full schemas:
+FULL_SCHEMA: {"name": "calendar.create", "description": "create a calendar event -- a verbose description mirroring what an MCP server really ships, including usage notes that inflate the injected context", "inputSchema": {"type": "object", "properties": {"title": {"type": "string", "description": "the title argument"}, "start": {"type": "string", "description": "the start argument"}}, "required": ["title", "start"]}}
+FULL_SCHEMA: {"name": "file.search", "description": "search files by keyword -- a verbose description mirroring what an MCP server really ships, including usage notes that inflate the injected context", "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "description": "the query argument"}, "limit": {"type": "string", "description": "the limit argument"}}, "required": ["query", "limit"]}}
+FULL_SCHEMA: {"name": "web.search", "description": "search the web -- a verbose description mirroring what an MCP server really ships, including usage notes that inflate the injected context", "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "description": "the query argument"}, "limit": {"type": "string", "description": "the limit argument"}}, "required": ["query", "limit"]}}
