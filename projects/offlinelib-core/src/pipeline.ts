@@ -430,6 +430,20 @@ export class LibraryService {
     return findRelatedDocuments(docs, id);
   }
 
+  /** 仅更新收藏状态，不重建正文和标题索引。 */
+  public setFavorite(id: string, favorite: boolean): boolean {
+    const d = this.store.get(id);
+    if (d === undefined) {
+      return false;
+    }
+    const updated: DocItem = {
+      id: d.id, title: d.title, text: d.text, source: d.source, uri: d.uri,
+      addedAt: d.addedAt, tags: d.tags, category: d.category, favorite: favorite
+    };
+    this.store.put(updated);
+    return true;
+  }
+
   public documents(): DocItem[] {
     return this.store.all();
   }

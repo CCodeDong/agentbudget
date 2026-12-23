@@ -133,6 +133,8 @@ struct Index {
   // ---- 文件导入 ----
   @State busy: boolean = false;
   @State blocked: boolean = false;
+  @State homeSaved: boolean = false;
+  @State starError: string = '';
   @State favorites: boolean = false;
   @State filter: string = '';
   @State composing: boolean = false;
@@ -769,25 +771,94 @@ struct Index {
           Span(text.substring(spans[i - 1].end, s.start))
         }
         Span(text.substring(s.start, s.end))
-          .fontColor($r('app.color.danger'))
+          .fontColor($r('app.color.clay'))
           .fontWeight(FontWeight.Bold)
       }, (_s: Span, i: number) => i.toString())
       if (spans.length > 0) {
         Span(text.substring(spans[spans.length - 1].end))
       }
     }
-    .fontSize(13)
+    .fontSize(15).lineHeight(24).fontColor($r('app.color.text_primary'))
     .width('100%')
   }
 
   @Builder
+  navItem(index: number, label: string, icon: Resource) {
+    Column({ space: 3 }) {
+      Image(icon).width(23).height(23)
+        .opacity(this.currentTab === index ? 1 : 0.67)
+      Text(label).fontSize(12)
+        .fontWeight(this.currentTab === index ? FontWeight.Bold : FontWeight.Regular)
+        .fontColor(this.currentTab === index ? $r('app.color.accent') : $r('app.color.text_hint'))
+    }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+  }
+
+  private toggleFavorite(d: DocItem): void {
+    if (this.busy || this.blocked || !this.svc.setFavorite(d.id, !d.favorite)) {
+      return;
+    }
+    this.starError = '';
+    if (!this.persist()) {
+      this.svc.setFavorite(d.id, d.favorite === true);
+      this.starError = '未能保存收藏，请检查存储空间。';
+      this.persistStatus = this.starError;
+    }
+    this.docs = this.svc.documents();
+  }
+
+  @Builder
+  starButton(d: DocItem) {
+    Button({ type: ButtonType.Normal }) {
+      Image(d.favorite ? $r('app.media.ol_saved') : $r('app.media.ol_star')).width(21).height(21)
+    }
+    .padding(0).width(42).height(44).borderRadius(8).backgroundColor(Color.Transparent)
+    .accessibilityText((d.favorite ? '取消收藏 ' : '收藏 ') + d.title)
+    .enabled(!this.busy && !this.blocked)
+    .onClick(() => { this.toggleFavorite(d); })
+  }
+
+  @Builder
+  docSummary(d: DocItem, preview: boolean) {
+    Row({ space: 12 }) {
+      if (d.source === 'album' && d.uri.startsWith('photo_')) {
+        Image(photoUrl(getContext(this) as common.UIAbilityContext, d.uri))
+          .alt($r('app.media.ol_photo')).width(48).height(56).borderRadius(5)
+          .sourceSize({ width: 144, height: 168 }).objectFit(ImageFit.Cover)
+      } else {
+        Image(d.source === 'album' ? $r('app.media.ol_photo') :
+          (d.source === 'file' ? $r('app.media.ol_file') : $r('app.media.ol_note')))
+          .width(25).height(25)
+      }
+      Column({ space: 5 }) {
+        Text(d.title)
+          .fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary'))
+          .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+        if (preview && d.text.length > 0 && d.text !== d.title) {
+          Text(d.text.substring(0, 100).replace(/\s+/g, ' ')).fontSize(14).lineHeight(21)
+            .fontColor($r('app.color.text_secondary')).maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+        }
+        Text(this.docLabel(d)).fontSize(12).fontColor($r('app.color.text_secondary'))
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+      }.layoutWeight(1)
+    }.layoutWeight(1).padding({ top: 15, bottom: 15 })
+      .onClick(() => { this.openDetail(d.id); })
+  }
+
+  @Builder
   searchTab() {
-    Column({ space: 10 }) {
-      Row({ space: 8 }) {
-        TextInput({ placeholder: '搜索标题、正文或编号', text: this.query })
-          .layoutWeight(1)
-          .height(42)
-          .fontSize(14)
+    Column({ space: 14 }) {
+      Row() {
+        Image($r('app.media.ol_mark')).width(29).height(29).margin({ right: 9 })
+        Text('离线资料库').fontSize(25).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary'))
+        Blank()
+        Text('本机 · ' + this.docCount.toString() + ' 份').fontSize(13).fontColor($r('app.color.accent'))
+      }.width('100%').padding({ top: 6, bottom: 4 })
+      Row({ space: 10 }) {
+        TextInput({ placeholder: '搜索标题、正文或编号', text: this.query }).backgroundColor($r('app.color.card_bg')).fontColor($r('app.color.text_primary')).placeholderColor($r('app.color.text_hint'))
+          .borderRadius(9).border({ width: 1, color: $r('app.color.line') })
+          .layoutWeight(1).height(46).fontSize(15)
+          .showUnderline(false).cancelButton({ style: CancelButtonStyle.INPUT })
           .onChange((v: string) => {
             if (v !== this.query) {
               this.query = v;
@@ -795,147 +866,189 @@ struct Index {
             }
           })
           .onSubmit(() => { this.doSearch(); })
-        Button('搜索')
-          .height(42)
-          .fontSize(14)
+        Button('搜索', { type: ButtonType.Normal })
+          .borderRadius(9)
+          .backgroundColor($r('app.color.action')).fontColor($r('app.color.on_action')).height(46).width(74).fontSize(15)
           .onClick(() => { this.doSearch(); })
-      }
-      .width('100%')
+      }.width('100%')
 
-      if (this.query.length === 0) {
-        Text('本机资料 ' + this.docCount.toString() + ' 份 · 可选择两份资料对照')
-          .fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
-      }
-
-      // 搜索历史：点一下就用那个词重搜
-      if (this.history.length > 0) {
-        Row({ space: 6 }) {
-          Text('最近').fontSize(10).fontColor($r('app.color.text_hint'))
-          ForEach(this.history, (h: string) => {
-            Text(h)
-              .fontSize(10.5)
-              .fontColor($r('app.color.accent'))
-              .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-              .backgroundColor($r('app.color.accent_bg'))
-              .borderRadius(10)
-              .onClick(() => {
-                this.query = h;
-                this.doSearch();
-              })
-          }, (h: string, i: number) => h + i.toString())
-          Text('清空')
-            .fontSize(10).fontColor($r('app.color.text_hint'))
+      if (this.history.length > 0 && this.query.length === 0) {
+        Row({ space: 10 }) {
+          Text('最近搜索').fontSize(12).fontColor($r('app.color.text_secondary'))
+          List({ space: 8 }) {
+            ForEach(this.history, (h: string) => {
+              ListItem() {
+                Text(h).fontSize(13).fontColor($r('app.color.accent'))
+                  .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .constraintSize({ maxWidth: 150 }).padding({ left: 10, right: 10, top: 6, bottom: 6 })
+                  .backgroundColor($r('app.color.accent_bg')).borderRadius(6)
+                  .onClick(() => { this.query = h; this.doSearch(); })
+              }
+            }, (h: string) => h)
+          }.listDirection(Axis.Horizontal).height(34).layoutWeight(1).scrollBar(BarState.Off)
+          Text('清空').fontSize(13).fontColor($r('app.color.text_secondary')).height(38)
             .onClick(() => { this.clearHistory(); })
-        }
-        .width('100%')
+        }.width('100%')
       }
 
-      // 对照选择状态：选了 A 之后提示再选一份
-      if (this.pickA.length > 0) {
-        Row({ space: 8 }) {
-          Text(this.cmpStatus.length > 0 ? this.cmpStatus : `已选 A：${this.pickATitle}`)
-            .fontSize(10.5).fontColor($r('app.color.accent')).layoutWeight(1)
-          Text('取消')
-            .fontSize(10).fontColor($r('app.color.text_hint'))
-            .onClick(() => {
-              this.pickA = '';
-              this.pickATitle = '';
-              this.cmpStatus = '';
-            })
-        }
-        .padding(6)
-        .width('100%')
-        .backgroundColor($r('app.color.accent_bg'))
-        .borderRadius(6)
-      }
-
-      // 可能相关的其他资料（来自资料关联）
-      if (this.relatedDocs.length > 0) {
-        Column({ space: 4 }) {
-          Text(`可能相关的其他资料（${this.relatedDocs.length}）`)
-            .fontSize(11).fontColor($r('app.color.accent')).width('100%')
-          ForEach(this.relatedDocs, (r: RelatedDoc) => {
-            Row({ space: 6 }) {
-              Text(this.titleOf(r.docId)).fontSize(11.5).layoutWeight(1)
-              if (r.relation === 'duplicate') {
-                Text('疑似副本').fontSize(9).fontColor($r('app.color.danger'))
-              }
-              Button(this.pickA === r.docId ? '已选 A' : '选作对照')
-                .fontSize(10).height(26)
-                .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.accent'))
-                .onClick(() => { this.pickForCompare(r.docId); })
-            }
-            .width('100%')
-          }, (r: RelatedDoc) => r.docId)
-        }
-        .padding(8)
-        .width('100%')
-        .backgroundColor($r('app.color.card_bg'))
-        .borderRadius(6)
-      }
-
-      Row({ space: 8 }) {
-        Text(this.searchStatus).fontSize(11).fontColor($r('app.color.text_tertiary')).layoutWeight(1)
-        if (!this.expanded && (this.hits.length > this.docGroups.length || (this.candidateCount > this.kUsed && this.kUsed < OPTS_EXPAND.topK))) {
-          Button('展开其余匹配')
-            .fontSize(10).height(26)
-            .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.accent'))
-            .onClick(() => { this.doExpand(); })
-        }
-        if (this.expanded) {
-          Text(this.candidateCount > this.kUsed ? '已取前 ' + this.kUsed.toString() + ' 条' : '已展开').fontSize(10).fontColor($r('app.color.text_hint'))
-        }
-      }
-      .width('100%')
-
-      // 结果按资料聚合展示；展开后同资料的其余命中块也一并列出
-      List({ space: 8 }) {
-        ForEach(this.docGroups, (g: DocumentHits) => {
-          ListItem() {
-            Column({ space: 4 }) {
-              Row({ space: 6 }) {
-                Text(this.titleOf(g.docId)).fontSize(13).fontWeight(FontWeight.Medium).layoutWeight(1)
-                Button('查看全文').fontSize(11).height(30)
-                  .onClick(() => { this.openDetail(g.docId); })
-              }
-              .width('100%')
-              this.highlightText(g.best.chunk.text, g.best.spans)
-              if (this.expanded && g.hits.length > 1) {
-                ForEach(g.hits, (h: Hit) => {
-                  if (h.chunk.id !== g.best.chunk.id) {
-                    Column({ space: 2 }) {
-                      Text('其余匹配').fontSize(9).fontColor($r('app.color.text_hint')).width('100%')
-                      this.highlightText(h.chunk.text, h.spans)
-                    }
-                    .padding({ left: 8, top: 4, bottom: 4 })
-                    .width('100%')
-                    .backgroundColor($r('app.color.info_bg'))
-                    .borderRadius(4)
-                  }
-                }, (h: Hit) => h.chunk.id)
-              } else if (g.hits.length > 1) {
-                Text(`同一资料另有 ${g.hits.length - 1} 处命中，可点「展开其余匹配」查看`)
-                  .fontSize(9.5).fontColor($r('app.color.text_hint')).width('100%')
-              }
-              Row({ space: 6 }) {
-                Button(this.pickA === g.docId ? '已选 A（点此取消）' : '选作对照')
-                  .fontSize(10).height(26)
-                  .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.accent'))
-                  .onClick(() => { this.pickForCompare(g.docId); })
-              }
-              .width('100%')
-            }
-            .padding(10)
-            .width('100%')
-            .backgroundColor($r('app.color.card_bg'))
-            .borderRadius(8)
+      if (this.query.length === 0 && this.pickA.length === 0) {
+        if (this.docCount === 0) {
+          Column({ space: 12 }) {
+            Image($r('app.media.ol_library')).width(52).height(52)
+            Text('添加第一份资料').fontSize(19).fontWeight(FontWeight.Medium)
+            Text('保存图片、文件或笔记，随时离线查找。')
+              .fontSize(14).lineHeight(22).textAlign(TextAlign.Center).fontColor($r('app.color.text_secondary'))
+            Button('去添加', { type: ButtonType.Normal })
+              .borderRadius(9)
+              .backgroundColor($r('app.color.action')).fontColor($r('app.color.on_action')).margin({ top: 8 }).height(42).fontSize(15)
+              .onClick(() => { this.currentTab = 1; })
+          }.layoutWeight(1).justifyContent(FlexAlign.Center).padding({ bottom: 48 })
+        } else {
+          Row({ space: 16 }) {
+            Text('最近添加').fontSize(16).height(42)
+              .fontWeight(this.homeSaved ? FontWeight.Regular : FontWeight.Bold)
+              .fontColor(this.homeSaved ? $r('app.color.text_hint') : $r('app.color.accent'))
+              .onClick(() => { this.homeSaved = false; })
+            Text('收藏').fontSize(16).height(42)
+              .fontWeight(this.homeSaved ? FontWeight.Bold : FontWeight.Regular)
+              .fontColor(this.homeSaved ? $r('app.color.accent') : $r('app.color.text_hint'))
+              .onClick(() => { this.homeSaved = true; })
+            Blank()
+            Text('全部资料  ›').fontSize(14).fontColor($r('app.color.accent')).height(42)
+              .onClick(() => {
+                this.filter = '';
+                this.favorites = false;
+                this.currentTab = 1;
+              })
+          }.width('100%').margin({ top: 6 })
+          if (this.starError.length > 0) {
+            Text(this.starError).fontSize(13).fontColor($r('app.color.danger')).width('100%')
           }
-        }, (g: DocumentHits) => g.docId + '#' + this.query + '#' + g.best.chunk.id + '#' + g.hits.length.toString())
+          if (this.homeSaved && !this.docs.some((item: DocItem) => item.favorite === true)) {
+            Text('点资料右侧的星标，把常用资料放在这里。')
+              .fontSize(14).fontColor($r('app.color.text_secondary')).margin({ top: 30 })
+          }
+          List() {
+            ForEach(this.homeSaved ? filterDocs(this.docs, true, '').reverse() : this.docs.slice(-8).reverse(), (d: DocItem) => {
+              ListItem() {
+                Row({ space: 8 }) {
+                  this.docSummary(d, true)
+                  this.starButton(d)
+                }.width('100%')
+              }
+            }, (d: DocItem) => d.id + d.title + this.docLabel(d) + (d.favorite ? '*' : ''))
+          }.divider({ strokeWidth: 1, color: $r('app.color.line') }).layoutWeight(1).width('100%')
+        }
+      } else {
+        // 对照选择状态：选了 A 之后提示再选一份
+        if (this.pickA.length > 0) {
+          Row({ space: 8 }) {
+            Text(this.cmpStatus.length > 0 ? this.cmpStatus : `已选 A：${this.pickATitle}`)
+              .fontSize(12).fontColor($r('app.color.accent')).layoutWeight(1)
+            Text('取消')
+              .fontSize(12).fontColor($r('app.color.text_hint'))
+              .onClick(() => {
+                this.pickA = '';
+                this.pickATitle = '';
+                this.cmpStatus = '';
+              })
+          }
+          .padding(6)
+          .width('100%')
+          .backgroundColor($r('app.color.accent_bg'))
+          .borderRadius(6)
+        }
+
+        // 可能相关的其他资料（来自资料关联）
+        if (this.relatedDocs.length > 0) {
+          Column({ space: 4 }) {
+            Text(`可能相关的其他资料（${this.relatedDocs.length}）`)
+              .fontSize(12).fontColor($r('app.color.accent')).width('100%')
+            ForEach(this.relatedDocs, (r: RelatedDoc) => {
+              Row({ space: 6 }) {
+                Text(this.titleOf(r.docId)).fontSize(13).layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                if (r.relation === 'duplicate') {
+                  Text('疑似副本').fontSize(12).fontColor($r('app.color.danger'))
+                }
+                Button(this.pickA === r.docId ? '已选 A' : '选作对照', { type: ButtonType.Normal }).borderRadius(9)
+                  .fontSize(12).height(34)
+                  .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.accent'))
+                  .onClick(() => { this.pickForCompare(r.docId); })
+              }
+              .width('100%')
+            }, (r: RelatedDoc) => r.docId)
+          }
+          .padding(8)
+          .width('100%')
+          .backgroundColor($r('app.color.card_bg'))
+          .borderRadius(6)
+        }
+
+        Row({ space: 8 }) {
+          Text(this.searchStatus).fontSize(12).fontColor($r('app.color.text_tertiary')).layoutWeight(1)
+          if (!this.expanded && (this.hits.length > this.docGroups.length || (this.candidateCount > this.kUsed && this.kUsed < OPTS_EXPAND.topK))) {
+            Button('展开其余匹配', { type: ButtonType.Normal }).borderRadius(9)
+              .fontSize(12).height(34)
+              .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.accent'))
+              .onClick(() => { this.doExpand(); })
+          }
+          if (this.expanded) {
+            Text(this.candidateCount > this.kUsed ? '已取前 ' + this.kUsed.toString() + ' 条' : '已展开').fontSize(12).fontColor($r('app.color.text_hint'))
+          }
+        }
+        .width('100%')
+
+        // 结果按资料聚合展示；展开后同资料的其余命中块也一并列出
+        List({ space: 8 }) {
+          ForEach(this.docGroups, (g: DocumentHits) => {
+            ListItem() {
+              Column({ space: 4 }) {
+                Row({ space: 6 }) {
+                  Text(this.titleOf(g.docId)).fontSize(16).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).fontWeight(FontWeight.Medium).layoutWeight(1)
+                  Button('查看全文', { type: ButtonType.Normal })
+                    .borderRadius(9)
+                    .backgroundColor($r('app.color.accent_bg')).fontColor($r('app.color.accent')).fontSize(12).height(34)
+                    .onClick(() => { this.openDetail(g.docId); })
+                }
+                .width('100%')
+                this.highlightText(g.best.chunk.text, g.best.spans)
+                if (this.expanded && g.hits.length > 1) {
+                  ForEach(g.hits, (h: Hit) => {
+                    if (h.chunk.id !== g.best.chunk.id) {
+                      Column({ space: 2 }) {
+                        Text('其余匹配').fontSize(12).fontColor($r('app.color.text_hint')).width('100%')
+                        this.highlightText(h.chunk.text, h.spans)
+                      }
+                      .padding({ left: 8, top: 4, bottom: 4 })
+                      .width('100%')
+                      .backgroundColor($r('app.color.info_bg'))
+                      .borderRadius(4)
+                    }
+                  }, (h: Hit) => h.chunk.id)
+                } else if (g.hits.length > 1) {
+                  Text(`同一资料另有 ${g.hits.length - 1} 处命中，可点「展开其余匹配」查看`)
+                    .fontSize(12).fontColor($r('app.color.text_hint')).width('100%')
+                }
+                Row({ space: 6 }) {
+                  Button(this.pickA === g.docId ? '已选 A（点此取消）' : '选作对照', { type: ButtonType.Normal }).borderRadius(9)
+                    .fontSize(12).height(34)
+                    .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.accent'))
+                    .onClick(() => { this.pickForCompare(g.docId); })
+                }
+                .width('100%')
+              }
+              .padding(10)
+              .width('100%')
+              .backgroundColor($r('app.color.card_bg'))
+              .borderRadius(8)
+            }
+          }, (g: DocumentHits) => g.docId + '#' + this.query + '#' + g.best.chunk.id + '#' + g.hits.length.toString())
+        }
+        .layoutWeight(1)
+        .width('100%')
       }
-      .layoutWeight(1)
-      .width('100%')
     }
-    .padding(14)
+    .padding({ left: 20, right: 20, top: 18, bottom: 12 })
     .width('100%')
     .height('100%')
     .backgroundColor($r('app.color.page_bg'))
@@ -960,42 +1073,53 @@ struct Index {
   @Builder
   libraryTab() {
     Column({ space: 10 }) {
-      Row({ space: 10 }) {
-        Text('我的资料').fontSize(21).fontWeight(FontWeight.Bold)
-        Text(this.docCount.toString() + ' 份').fontSize(12).fontColor($r('app.color.text_secondary'))
+      Row() {
+        Text('我的资料').fontSize(25).fontWeight(FontWeight.Bold).fontColor($r('app.color.text_primary'))
         Blank()
-        Text(this.persistStatus).fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(2)
-      }
-      .width('100%')
+        Text(this.docCount.toString() + ' 份').fontSize(13).fontColor($r('app.color.accent'))
+      }.padding({ top: 6, bottom: 8 }).width('100%')
       Row({ space: 8 }) {
-        Button('选图片').layoutWeight(1).height(38).fontSize(14)
+        Button('导入图片', { type: ButtonType.Normal })
+          .borderRadius(9)
+          .backgroundColor($r('app.color.action')).fontColor($r('app.color.on_action'))
+          .layoutWeight(1).height(42).fontSize(14)
           .onClick(() => { this.pickBatch(true); })
-        Button('导入文件').layoutWeight(1).height(38).fontSize(14)
+        Button('导入文件', { type: ButtonType.Normal })
+          .borderRadius(9)
+          .backgroundColor($r('app.color.accent_bg')).fontColor($r('app.color.accent'))
+          .layoutWeight(1).height(42).fontSize(14)
           .onClick(() => { this.pickBatch(false); })
-        Button(this.composing ? '收起' : '写笔记').layoutWeight(1).height(38).fontSize(14)
-          .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.text_primary'))
+        Button(this.composing ? '收起' : '写笔记', { type: ButtonType.Normal })
+          .borderRadius(9)
+          .backgroundColor($r('app.color.clay_bg')).fontColor($r('app.color.clay'))
+          .layoutWeight(1).height(42).fontSize(14)
           .onClick(() => { this.composing = !this.composing; })
       }
       .enabled(!this.busy && !this.blocked)
       .width('100%')
       if (this.composing) {
-        TextInput({ placeholder: '标题（可留空）', text: this.inputTitle })
+        TextInput({ placeholder: '标题（可留空）', text: this.inputTitle }).backgroundColor($r('app.color.card_bg')).fontColor($r('app.color.text_primary')).placeholderColor($r('app.color.text_hint'))
+          .borderRadius(9).border({ width: 1, color: $r('app.color.line') })
           .height(40).fontSize(14).onChange((v: string) => { this.inputTitle = v; })
-        TextArea({ placeholder: '粘贴或输入内容', text: this.inputText })
+        TextArea({ placeholder: '粘贴或输入内容', text: this.inputText }).backgroundColor($r('app.color.card_bg')).fontColor($r('app.color.text_primary')).placeholderColor($r('app.color.text_hint'))
+          .borderRadius(9).border({ width: 1, color: $r('app.color.line') })
           .height(96).fontSize(14).onChange((v: string) => { this.inputText = v; })
-        Button('加入资料库').height(36).fontSize(14).enabled(!this.busy && !this.blocked)
+        Button('加入资料库', { type: ButtonType.Normal })
+          .borderRadius(9)
+          .backgroundColor($r('app.color.action')).fontColor($r('app.color.on_action')).height(38).fontSize(14).enabled(!this.busy && !this.blocked)
           .onClick(() => { this.doImport(); })
       } else {
         Text('每次最多 10 份 · 图片或文字 PDF 16 MB，TXT / MD 4 MB')
-          .fontSize(11).fontColor($r('app.color.text_secondary')).width('100%')
+          .fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
       }
       if (this.importStatus.length > 0) {
         Text(this.importStatus).fontSize(12).maxLines(3).width('100%')
       }
       Row({ space: 8 }) {
-        TextInput({ placeholder: '筛选分类或标签', text: this.filter }).height(38).fontSize(13)
+        TextInput({ placeholder: '筛选分类或标签', text: this.filter }).backgroundColor($r('app.color.card_bg')).fontColor($r('app.color.text_primary')).placeholderColor($r('app.color.text_hint'))
+          .borderRadius(9).border({ width: 1, color: $r('app.color.line') }).height(42).fontSize(13)
           .layoutWeight(1).onChange((v: string) => { this.filter = v; })
-        Button(this.favorites ? '显示全部' : '只看收藏').height(36).fontSize(12)
+        Button(this.favorites ? '显示全部' : '只看收藏', { type: ButtonType.Normal }).borderRadius(9).height(38).fontSize(12)
           .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.accent'))
           .onClick(() => { this.favorites = !this.favorites; })
       }
@@ -1004,51 +1128,48 @@ struct Index {
         Text(this.docCount === 0 ? '添加第一份资料，之后可离线检索。' : '当前筛选条件下没有资料')
           .fontSize(14).fontColor($r('app.color.text_secondary')).margin({ top: 32 })
       }
-      List({ space: 6 }) {
+      List() {
         ForEach(filterDocs(this.docs, this.favorites, this.filter).reverse(), (d: DocItem) => {
           ListItem() {
             Row({ space: 8 }) {
-              Column({ space: 2 }) {
-                Text((d.favorite ? '★ ' : '') + d.title).fontSize(15).maxLines(2).width('100%')
-                Text(this.docLabel(d)).maxLines(2)
-                  .fontSize(10).fontColor($r('app.color.text_tertiary')).width('100%')
+              this.docSummary(d, false)
+              if (this.pendingDeleteId !== d.id) {
+                this.starButton(d)
               }
-              .layoutWeight(1)
-              .alignItems(HorizontalAlign.Start)
-
               // 删除两步确认：一点就删在手机上太容易误触，
               // 而资料删掉是找不回来的。
               if (this.pendingDeleteId === d.id) {
                 Row({ space: 6 }) {
-                  Button('确认删除')
-                    .fontSize(11).height(28)
-                    .backgroundColor($r('app.color.danger')).fontColor(Color.White)
+                  Button('确认删除', { type: ButtonType.Normal }).borderRadius(9)
+                    .fontSize(12).height(34)
+                    .backgroundColor($r('app.color.danger')).fontColor($r('app.color.on_action'))
                     .onClick(() => { this.confirmDelete(); })
-                  Button('取消')
-                    .fontSize(11).height(28)
+                  Button('取消', { type: ButtonType.Normal }).borderRadius(9)
+                    .fontSize(12).height(34)
                     .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.text_primary'))
                     .onClick(() => { this.cancelDelete(); })
                 }
               } else {
-                Button('删除')
-                  .fontSize(11).height(28)
+                Button('删除', { type: ButtonType.Normal }).borderRadius(9)
+                  .fontSize(12).height(34)
                   .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.danger'))
                   .onClick(() => { this.askDelete(d.id); })
               }
             }
-            .padding(10)
             .width('100%')
-            .backgroundColor($r('app.color.card_bg'))
-            .borderRadius(8)
-            .onClick(() => { this.openDetail(d.id); })
           }
         }, (d: DocItem) => d.id + this.docLabel(d) + d.title + (d.favorite ? '*' : ''))
       }
+      .divider({ strokeWidth: 1, color: $r('app.color.line') })
       .enabled(!this.busy)
       .layoutWeight(1)
       .width('100%')
+      if (this.persistStatus.length > 0) {
+        Text(this.persistStatus).fontSize(12).maxLines(2).width('100%')
+          .fontColor(this.blocked || this.persistStatus.includes('失败') ? $r('app.color.danger') : $r('app.color.text_secondary'))
+      }
     }
-    .padding(14)
+    .padding({ left: 20, right: 20, top: 18, bottom: 12 })
     .width('100%')
     .height('100%')
     .backgroundColor($r('app.color.page_bg'))
@@ -1056,28 +1177,44 @@ struct Index {
 
   @Builder
   settingsTab() {
-    Column({ space: 16 }) {
-      Text('本地备份').fontSize(21).fontWeight(FontWeight.Bold).width('100%')
-      Text('备份包含资料文字、分类、标签、收藏及已保存的原图。PDF 仅保存提取的文字。请保管好未加密的备份文件。')
-        .fontSize(14).lineHeight(22).width('100%')
-      Text('单份备份上限 48 MB，原图合计不超过 34 MB。重复合并会再次导入图片。')
-        .fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
-      Row({ space: 10 }) {
-        Button('导出备份').layoutWeight(1).fontSize(14).onClick(() => { this.backup(false); })
-        Button('恢复备份').layoutWeight(1).fontSize(14).onClick(() => { this.backup(true); })
-      }.enabled(!this.busy && !this.blocked).width('100%')
-      Text(this.backupStatus).fontSize(13).width('100%')
-      if (this.pendingCount > 0) {
-        Row({ space: 12 }) {
-          Button('确认合并').onClick(() => { this.mergeBackup(); })
-          Button('取消').onClick(() => {
-            this.pendingArchive = undefined;
-            this.pendingCount = 0;
-            this.backupStatus = '';
-          })
-        }.enabled(!this.busy)
-      }
-    }.padding(18).width('100%').height('100%').backgroundColor($r('app.color.page_bg'))
+    Scroll() {
+      Column({ space: 16 }) {
+        Text('设置').fontSize(25).fontWeight(FontWeight.Bold).width('100%').margin({ top: 6, bottom: 12 })
+        Text('本地备份').fontSize(18).fontWeight(FontWeight.Bold).width('100%')
+        Text('备份包含资料文字、分类、标签、收藏和原图。PDF 仅保存提取的文字。')
+          .fontSize(14).lineHeight(22).width('100%')
+        Text('备份文件未加密，请保存在可信位置。').fontSize(14).fontColor($r('app.color.clay')).width('100%')
+        Text('单份备份上限 48 MB，原图合计不超过 34 MB。重复合并会再次导入图片。')
+          .fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
+        Row({ space: 10 }) {
+          Button('导出备份', { type: ButtonType.Normal })
+            .borderRadius(9)
+            .backgroundColor($r('app.color.action')).fontColor($r('app.color.on_action'))
+            .layoutWeight(1).fontSize(14).onClick(() => { this.backup(false); })
+          Button('恢复备份', { type: ButtonType.Normal })
+            .borderRadius(9)
+            .backgroundColor($r('app.color.accent_bg')).fontColor($r('app.color.accent'))
+            .layoutWeight(1).fontSize(14).onClick(() => { this.backup(true); })
+        }.enabled(!this.busy && !this.blocked).width('100%')
+        Text(this.backupStatus).fontSize(13).width('100%')
+        if (this.pendingCount > 0) {
+          Row({ space: 12 }) {
+            Button('确认合并', { type: ButtonType.Normal })
+              .borderRadius(9)
+              .backgroundColor($r('app.color.action')).fontColor($r('app.color.on_action'))
+              .onClick(() => { this.mergeBackup(); })
+            Button('取消', { type: ButtonType.Normal })
+              .borderRadius(9)
+              .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.text_primary'))
+              .onClick(() => {
+              this.pendingArchive = undefined;
+              this.pendingCount = 0;
+              this.backupStatus = '';
+            })
+          }.enabled(!this.busy)
+        }
+      }.padding(20).width('100%')
+    }.align(Alignment.TopStart).width('100%').height('100%').backgroundColor($r('app.color.page_bg'))
   }
 
   /**
@@ -1101,72 +1238,36 @@ struct Index {
   @Builder
   aboutTab() {
     Scroll() {
-      Column({ space: 12 }) {
-        Column({ space: 6 }) {
-          Text('离线资料库').fontSize(18).fontWeight(FontWeight.Bold).width('100%')
-          Text('版本 1.0.0').fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
-          Text('完全离线的个人资料检索工具。导入资料后，可用关键词在正文中检索并查看命中片段。')
-            .fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
-        }
-        .padding(12)
-        .width('100%')
-        .backgroundColor($r('app.color.card_bg'))
-        .borderRadius(8)
-
-        Column({ space: 6 }) {
-          Text('权限与隐私').fontSize(14).fontWeight(FontWeight.Bold).width('100%')
-          Text('· 本应用不申请任何系统权限').fontSize(12).width('100%')
-          Text('· 不发起任何网络请求，资料仅保存在本机').fontSize(12).width('100%')
-          Text('· 相册与文件均通过系统选择器由你主动挑选').fontSize(12).width('100%')
-          Text('· 图片文字识别在设备本机完成').fontSize(12).width('100%')
-        }
-        .padding(12)
-        .width('100%')
-        .backgroundColor($r('app.color.card_bg'))
-        .borderRadius(8)
-
-        Column({ space: 6 }) {
-          Text('使用提示').fontSize(14).fontWeight(FontWeight.Bold).width('100%')
-          Text('· 在「资料」页粘贴文本，或从文件选择器导入 txt / md 文件').fontSize(12).width('100%')
-          Text('· 在「搜索」页输入关键词即可检索正文').fontSize(12).width('100%')
-          Text('· 检索结果会显示命中片段并高亮关键词').fontSize(12).width('100%')
-        }
-        .padding(12)
-        .width('100%')
-        .backgroundColor($r('app.color.card_bg'))
-        .borderRadius(8)
-
-        Column({ space: 6 }) {
-          Text('数据保存').fontSize(14).fontWeight(FontWeight.Bold).width('100%')
-          Text('资料仅保存在本机应用私有目录内，卸载应用会一并删除。本应用没有服务器，也没有云端备份。')
-            .fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
-        }
-        .padding(12)
-        .width('100%')
-        .backgroundColor($r('app.color.card_bg'))
-        .borderRadius(8)
-      }
-      .padding(14)
-      .width('100%')
-      .alignItems(HorizontalAlign.Start)
-    }
-    .width('100%')
-    .height('100%')
-    .scrollBar(BarState.Auto)
-    .backgroundColor($r('app.color.page_bg'))
+      Column({ space: 14 }) {
+        Text('关于离线资料库').fontSize(25).fontWeight(FontWeight.Bold).width('100%').margin({ top: 6 })
+        Text('版本 1.0.0').fontSize(13).fontColor($r('app.color.text_secondary')).width('100%')
+        Text('把散落的图片、文件和笔记保存在本机，断网也能查找和对照。')
+          .fontSize(16).lineHeight(26).width('100%')
+        this.guideSection('收集资料', '在「资料」中选择图片、导入文件或写笔记。支持 TXT、Markdown 和带文字层的 PDF。图片识别不可用时，也能保留原图并补充文字。')
+        this.guideSection('查找与对照', '输入标题、正文或编号。点「查看全文」核对原文，或依次选择两份资料，对照日期、地点和金额等信息。')
+        this.guideSection('整理资料', '在详情页点「编辑」，设置分类、标签和收藏。回到「资料」就能按这些条件筛选。')
+        this.guideSection('隐私与备份', '应用不联网。图片和文件由你通过系统选择器挑选。卸载会清除本机资料，请提前在「设置」中导出备份。')
+      }.padding(20).width('100%')
+    }.align(Alignment.TopStart).width('100%').height('100%').backgroundColor($r('app.color.page_bg'))
   }
 
-  /** 对照页：并排呈现两份资料的原句与事实差异，由用户判断采用哪份。 */
+  @Builder
+  guideSection(title: string, body: string) {
+    Divider().color($r('app.color.line')).margin({ top: 6 })
+    Text(title).fontSize(17).fontWeight(FontWeight.Medium).fontColor($r('app.color.accent')).width('100%')
+    Text(body).fontSize(15).lineHeight(24).fontColor($r('app.color.text_secondary')).width('100%')
+  }
+
   @Builder
   compareView() {
     Column({ space: 0 }) {
       Row({ space: 10 }) {
-        Button('← 返回')
+        Button('← 返回', { type: ButtonType.Normal }).borderRadius(9)
           .fontSize(13).height(34)
           .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.text_primary'))
           .onClick(() => { this.closeCompare(); })
         Text('内容对照')
-          .fontSize(14).fontWeight(FontWeight.Bold).layoutWeight(1)
+          .fontSize(18).fontWeight(FontWeight.Bold).layoutWeight(1)
       }
       .width('100%')
       .padding({ left: 14, right: 14, top: 12, bottom: 10 })
@@ -1174,33 +1275,33 @@ struct Index {
 
       Scroll() {
         Column({ space: 10 }) {
-          Text('只呈现原句与差异，由你判断采用哪份；原文没有明确日期时，不按导入顺序推断有效版本。')
-            .fontSize(10.5).fontColor($r('app.color.text_tertiary')).width('100%')
+          Text('请对照下方原文确认差异，导入顺序不代表生效顺序。')
+            .fontSize(12).fontColor($r('app.color.text_tertiary')).width('100%')
           if (this.cmpIdentical) {
             Text('两份内容完全相同。')
               .fontSize(12).fontColor($r('app.color.ok')).width('100%')
           } else if (this.cmpDuplicate) {
             Text('两份正文仅相差转发前缀。')
-              .fontSize(11).fontColor($r('app.color.warn')).width('100%')
+              .fontSize(12).fontColor($r('app.color.warn')).width('100%')
           }
 
           Text('差异项')
-            .fontSize(12).fontWeight(FontWeight.Medium).width('100%')
+            .fontSize(16).fontWeight(FontWeight.Medium).width('100%')
           if (this.cmpDiffs.length === 0) {
             Text('未发现可提取的字段差异，请核对下方原文。')
-              .fontSize(11).fontColor($r('app.color.text_secondary')).width('100%')
+              .fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
           }
           ForEach(this.cmpDiffs, (d: FactDiff) => {
             Column({ space: 3 }) {
               Text(this.factKindLabel(d.kind))
-                .fontSize(12).fontWeight(FontWeight.Medium).width('100%')
+                .fontSize(14).fontWeight(FontWeight.Medium).width('100%')
               if (d.onlyA.length > 0) {
-                Text('A 独有：' + d.onlyA.join('、'))
-                  .fontSize(11).fontColor($r('app.color.accent')).width('100%')
+                Text('A  ·  ' + d.onlyA.join('、'))
+                  .fontSize(14).fontColor($r('app.color.accent')).width('100%')
               }
               if (d.onlyB.length > 0) {
-                Text('B 独有：' + d.onlyB.join('、'))
-                  .fontSize(11).fontColor($r('app.color.danger')).width('100%')
+                Text('B  ·  ' + d.onlyB.join('、'))
+                  .fontSize(14).fontColor($r('app.color.clay')).width('100%')
               }
             }
             .padding(8)
@@ -1211,9 +1312,9 @@ struct Index {
 
           Column({ space: 4 }) {
             Text(`A · ${this.cmpTitleA}`)
-              .fontSize(12.5).fontWeight(FontWeight.Medium).width('100%')
+              .fontSize(15).fontWeight(FontWeight.Medium).width('100%')
             ForEach(this.cmpSentA, (s: string, i: number) => {
-              Text(s).fontSize(12).width('100%').lineHeight(20)
+              Text(s).fontSize(15).fontColor($r('app.color.text_primary')).width('100%').lineHeight(24)
             }, (s: string, i: number) => 'a' + i.toString())
           }
           .padding(10)
@@ -1223,9 +1324,9 @@ struct Index {
 
           Column({ space: 4 }) {
             Text(`B · ${this.cmpTitleB}`)
-              .fontSize(12.5).fontWeight(FontWeight.Medium).width('100%')
+              .fontSize(15).fontWeight(FontWeight.Medium).width('100%')
             ForEach(this.cmpSentB, (s: string, i: number) => {
-              Text(s).fontSize(12).width('100%').lineHeight(20)
+              Text(s).fontSize(15).fontColor($r('app.color.text_primary')).width('100%').lineHeight(24)
             }, (s: string, i: number) => 'b' + i.toString())
           }
           .padding(10)
@@ -1233,7 +1334,7 @@ struct Index {
           .backgroundColor($r('app.color.card_bg'))
           .borderRadius(8)
         }
-        .padding(14)
+        .padding({ left: 20, right: 20, top: 18, bottom: 12 })
         .width('100%')
       }
       .layoutWeight(1)
@@ -1251,7 +1352,7 @@ struct Index {
     Column({ space: 0 }) {
       // 顶栏
       Row({ space: 10 }) {
-        Button('← 返回')
+        Button('← 返回', { type: ButtonType.Normal }).borderRadius(9)
           .fontSize(13).height(34)
           .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.text_primary'))
           .onClick(() => {
@@ -1260,9 +1361,9 @@ struct Index {
             this.detailStatus = '';
           })
         Text(this.detailEditing ? '编辑资料' : '资料详情')
-          .fontSize(14).fontWeight(FontWeight.Bold).layoutWeight(1)
+          .fontSize(18).fontWeight(FontWeight.Bold).layoutWeight(1)
         if (!this.detailEditing) {
-          Button('编辑')
+          Button('编辑', { type: ButtonType.Normal }).borderRadius(9).backgroundColor($r('app.color.action')).fontColor($r('app.color.on_action'))
             .fontSize(12).height(34)
             .onClick(() => {
               this.detailEditing = true;
@@ -1276,29 +1377,38 @@ struct Index {
 
       Column({ space: 8 }) {
         if (this.detailEditing) {
-          TextInput({ placeholder: '标题', text: this.detailTitle })
+          TextInput({ placeholder: '标题', text: this.detailTitle }).backgroundColor($r('app.color.card_bg')).fontColor($r('app.color.text_primary')).placeholderColor($r('app.color.text_hint'))
+            .borderRadius(9).border({ width: 1, color: $r('app.color.line') })
             .height(40).fontSize(13)
             .onChange((v: string) => { this.detailTitle = v; })
-          TextInput({ placeholder: '分类，例如课程、生活', text: this.category })
-            .height(38).fontSize(14).maxLength(40).onChange((v: string) => { this.category = v; })
-          TextInput({ placeholder: '标签，用空格或逗号分隔', text: this.tags })
-            .height(38).fontSize(14).maxLength(128).onChange((v: string) => { this.tags = v; })
-          Button(this.detailFavorite ? '取消收藏' : '加入收藏').height(34).fontSize(13)
+          TextInput({ placeholder: '分类，例如课程、生活', text: this.category }).backgroundColor($r('app.color.card_bg')).fontColor($r('app.color.text_primary')).placeholderColor($r('app.color.text_hint'))
+            .borderRadius(9).border({ width: 1, color: $r('app.color.line') })
+            .height(42).fontSize(14).maxLength(40).onChange((v: string) => { this.category = v; })
+          TextInput({ placeholder: '标签，用空格或逗号分隔', text: this.tags }).backgroundColor($r('app.color.card_bg')).fontColor($r('app.color.text_primary')).placeholderColor($r('app.color.text_hint'))
+            .borderRadius(9).border({ width: 1, color: $r('app.color.line') })
+            .height(42).fontSize(14).maxLength(128).onChange((v: string) => { this.tags = v; })
+          Button(this.detailFavorite ? '取消收藏' : '加入收藏', { type: ButtonType.Normal })
+            .borderRadius(9)
+            .backgroundColor($r('app.color.accent_bg')).fontColor($r('app.color.accent')).height(34).fontSize(13)
             .onClick(() => { this.detailFavorite = !this.detailFavorite; })
-          TextArea({ placeholder: '正文', text: this.detailText })
+          TextArea({ placeholder: '正文', text: this.detailText }).backgroundColor($r('app.color.card_bg')).fontColor($r('app.color.text_primary')).placeholderColor($r('app.color.text_hint'))
+            .borderRadius(9).border({ width: 1, color: $r('app.color.line') })
             .layoutWeight(1).fontSize(12.5)
             .onChange((v: string) => { this.detailText = v; })
         } else {
           Text((this.detailFavorite ? '★ ' : '') + this.detailTitle)
             .fontSize(18).fontWeight(FontWeight.Bold).width('100%').maxLines(2)
-          Text(this.category + (this.tags ? '  ' + this.tags : '')).fontSize(12).width('100%')
+          if (this.category || this.tags) {
+            Text(this.category + (this.tags ? '  #' + this.tags.split(' ').join('  #') : ''))
+              .fontSize(13).fontColor($r('app.color.accent')).width('100%').maxLines(2)
+          }
           Scroll() {
             Column({ space: 14 }) {
               if (this.picture.length > 0) {
                 Image(this.picture).width('100%').objectFit(ImageFit.Contain)
                   .onError(() => { this.detailStatus = '原图读取失败'; })
               }
-              Text(this.detailText).fontSize(15).width('100%').lineHeight(24).copyOption(CopyOptions.InApp)
+              Text(this.detailText).fontSize(16).fontColor($r('app.color.text_primary')).width('100%').lineHeight(27).copyOption(CopyOptions.InApp)
             }.width('100%')
           }
           .layoutWeight(1)
@@ -1307,17 +1417,17 @@ struct Index {
         }
       }
       .layoutWeight(1)
-      .padding(14)
+      .padding({ left: 20, right: 20, top: 18, bottom: 12 })
       .width('100%')
 
       // 底栏
       Row({ space: 10 }) {
         if (this.detailEditing) {
-          Button('保存')
-            .height(38).fontSize(13).layoutWeight(1)
+          Button('保存', { type: ButtonType.Normal }).borderRadius(9).backgroundColor($r('app.color.action')).fontColor($r('app.color.on_action'))
+            .height(42).fontSize(13).layoutWeight(1)
             .onClick(() => { this.saveDetail(); })
-          Button('取消')
-            .height(38).fontSize(13).layoutWeight(1)
+          Button('取消', { type: ButtonType.Normal }).borderRadius(9)
+            .height(42).fontSize(13).layoutWeight(1)
             .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.text_primary'))
             .onClick(() => {
               this.detailEditing = false;
@@ -1327,7 +1437,7 @@ struct Index {
             })
         } else {
           Text(this.detailStatus.length > 0 ? this.detailStatus : '只读。点「编辑」可修改内容。')
-            .fontSize(11).fontColor($r('app.color.text_tertiary')).layoutWeight(1)
+            .fontSize(12).fontColor($r('app.color.text_tertiary')).layoutWeight(1)
         }
       }
       .width('100%')
@@ -1359,13 +1469,15 @@ struct Index {
           this.detailView()
         } else {
           Tabs({ barPosition: BarPosition.End, index: this.currentTab }) {
-            TabContent() { this.searchTab() }.tabBar('搜索')
-            TabContent() { this.libraryTab() }.tabBar('资料')
-            TabContent() { this.aboutTab() }.tabBar('关于')
-            TabContent() { this.settingsTab() }.tabBar('设置')
+            TabContent() { this.searchTab() }.tabBar(this.navItem(0, '搜索', $r('app.media.ol_search')))
+            TabContent() { this.libraryTab() }.tabBar(this.navItem(1, '资料', $r('app.media.ol_library')))
+            TabContent() { this.aboutTab() }.tabBar(this.navItem(2, '关于', $r('app.media.ol_about')))
+            TabContent() { this.settingsTab() }.tabBar(this.navItem(3, '设置', $r('app.media.ol_settings')))
           }
           .onChange((i: number) => { this.currentTab = i; })
-          .barHeight(52)
+          .barHeight(62)
+          .barBackgroundColor($r('app.color.card_bg'))
+          .divider({ strokeWidth: 1, color: $r('app.color.line') })
           .width('100%')
           .height('100%')
         }
