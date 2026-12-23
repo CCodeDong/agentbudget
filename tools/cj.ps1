@@ -68,9 +68,20 @@ if (-not (Test-Path $src)) {
     exit 2
 }
 
-$env:Path = "D:\develop\Cangjie\tools\bin;D:\develop\Cangjie\bin;$env:Path"
-if (-not $env:CANGJIE_HOME) { $env:CANGJIE_HOME = 'D:\develop\Cangjie' }
-$cjpm = 'D:\develop\Cangjie\tools\bin\cjpm.exe'
+# The SDK used to live at D:\develop\Cangjie; it now lives at D:\Cangjie on
+# this machine. Resolve it instead of hard-coding one layout, so a moved SDK
+# does not masquerade as "cjpm not found" (which the old path did).
+$cangjieRoot = $env:CANGJIE_HOME
+if (-not $cangjieRoot) {
+    if (Test-Path 'D:\Cangjie\tools\bin\cjpm.exe') {
+        $cangjieRoot = 'D:\Cangjie'
+    } else {
+        $cangjieRoot = 'D:\develop\Cangjie'
+    }
+}
+$env:CANGJIE_HOME = $cangjieRoot
+$env:Path = "$cangjieRoot\tools\bin;$cangjieRoot\bin;$env:Path"
+$cjpm = Join-Path $cangjieRoot 'tools\bin\cjpm.exe'
 
 # ---- decide: build in place, or mirror into ASCII ----
 $srcIsAscii = -not ($src -match '[^\x20-\x7E]')
@@ -124,7 +135,7 @@ try {
         & $cjpm test --coverage 2>&1 | ForEach-Object { $_ }
         $code = $LASTEXITCODE
         if ($code -eq 0) {
-            $cjcov = 'D:\develop\Cangjie\tools\bin\cjcov.exe'
+            $cjcov = Join-Path $cangjieRoot 'tools\bin\cjcov.exe'
             $htmlDir = Join-Path $dst 'coverage_html'
             New-Item -ItemType Directory -Force -Path $htmlDir | Out-Null
             # -b enables branch coverage; --json emits machine-readable totals.

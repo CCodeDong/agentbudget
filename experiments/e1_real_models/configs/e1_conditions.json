@@ -1,0 +1,24 @@
+{
+  "experiment": "E1 real-model main experiment (adapted)",
+  "models": ["qwen2.5-8k", "qwen2.5-3b-8k"],
+  "third_model": "not run (API key absent)",
+  "taskset": "experiments/e1_real_models/tasks/taskbank_e1_adapted.json",
+  "tasks": {"total": 104, "dev": 30, "test": 74, "source": "built-in en/hard/para/zh sets; taskbank_v1.json was absent"},
+  "seeds": [1, 2, 3],
+  "temperature": 0.0,
+  "num_ctx": 8192,
+  "tool_mode": "auto",
+  "modes": ["budget"],
+  "nets": ["wifi"],
+  "utils": [0.55, 0.85],
+  "top_k": [-50, 3],
+  "token_cap": 8000,
+  "engine": "projects/agentbudget4cj/bin/agentbudget4cj.exe",
+  "prompt_version": "v1 (single-turn system prompt + JSON fallback suffix)",
+  "planned_runs": 2496,
+  "notes": [
+    "4 conditions per task = 2 utils x 2 top_k",
+    "each (model, seed) is one invocation writing runs/<model>_seed<k>/runs.csv and raw/<model>_seed<k>/",
+    "no change to scheduler logic; existing results/MANIFEST untouched"
+  ]
+}

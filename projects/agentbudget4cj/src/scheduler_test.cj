@@ -365,6 +365,44 @@ public func testScoreDrivenAdaptiveKFallsBackWithoutLexicalSignal() {
 }
 
 @Test
+public func testScoreDrivenKIsMonotoneInAlpha() {
+    // alpha is the percent of the top score a tool must reach. Raising it can
+    // only exclude tools, never add them, so k must be non-increasing. This is
+    // the property the alpha recalibration experiment relies on; if it broke,
+    // a "tighter k" comparison would be meaningless.
+    let pool = samplePool()
+    let net = NetState(NetTier.Wifi, 20, false, true)
+    let q = "search the web for news"
+    let k40 = BudgetScheduler(-40).plan(q, 0.5, pool, net, pressedLedger()).kUsed
+    let k50 = BudgetScheduler(-50).plan(q, 0.5, pool, net, pressedLedger()).kUsed
+    let k90 = BudgetScheduler(-90).plan(q, 0.5, pool, net, pressedLedger()).kUsed
+    @Expect(k90 <= k50, true)
+    @Expect(k50 <= k40, true)
+    @Expect(k90 >= 1, true)
+}
+
+@Test
+public func testRankFusionAtWeightZeroLeavesKAlone() {
+    // docs/23's protocol: semq is sent with weight 0 so k keeps coming from the
+    // lexical score distribution while ordering uses fused ranks. If a non-zero
+    // weight leaked in, `scoreAll` would blend semantics and inflate k -- the
+    // exact confound the RRF runs are meant to avoid.
+    let plain = samplePool()
+    let fused = samplePool()
+    let vec = ArrayList<Int64>()
+    for (_ in 0..fused.size()) {
+        vec.add(50)
+    }
+    fused.setSemantic(0, vec)
+    fused.setRankFusion(true)
+    let net = NetState(NetTier.Wifi, 20, false, true)
+    let q = "search the web for news"
+    let a = BudgetScheduler(-50).plan(q, 0.5, plain, net, pressedLedger()).kUsed
+    let b = BudgetScheduler(-50).plan(q, 0.5, fused, net, pressedLedger()).kUsed
+    @Expect(a, b)
+}
+
+@Test
 public func testBudgetDrivenAdaptiveKSaturatesAndClamps() {
     let pool = samplePool()
     let net = NetState(NetTier.Wifi, 20, false, true)

@@ -136,3 +136,7 @@ paper/
 
 # 仓库 bundle 备份（历史重写前的安全网，勿入库）
 *.bundle
+
+# E1 真实模型实验：全量逐次转录约 16MB 留本地；
+# 仓库只收 raw_failures.zip（全部失败样本）+ raw_samples/（成功抽样）
+experiments/e1_real_models/raw/

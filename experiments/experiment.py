@@ -668,8 +668,15 @@ def _extract_call(response):
     return name, args if isinstance(args, dict) else None, "text"
 
 
-def call_model(base_url, model, messages, tools=None, timeout=120):
+def call_model(base_url, model, messages, tools=None, timeout=120, seed=None):
     body = {"model": model, "messages": messages, "temperature": 0}
+    if seed is not None:
+        # Ollama's OpenAI-compatible endpoint accepts `seed` at the top level;
+        # the `options` spelling is the native API's. Sending both keeps the
+        # seed effective across Ollama versions and is ignored by other
+        # OpenAI-compatible servers that do not know it.
+        body["seed"] = seed
+        body["options"] = {"seed": seed}
     if tools:
         body["tools"] = tools
         body["tool_choice"] = "auto"
@@ -718,7 +725,7 @@ PROMPT_MODE_SUFFIX = (
 
 
 def run_once(task, mode, engine, dec, urls, model, net, budget,
-             tool_mode="auto", model_name=""):
+             tool_mode="auto", model_name="", seed=None, raw_dir=None, raw_meta=None):
     system = build_system_prompt(dec["selected"], mode)
     tools = None
     if tool_mode in ("native", "auto"):
@@ -732,13 +739,20 @@ def run_once(task, mode, engine, dec, urls, model, net, budget,
     ]
     url = urls["cloud"] if dec["route"] == "cloud" else urls["edge"]
 
+    raw_calls = []
     t0 = time.perf_counter()
     error = ""
     try:
-        response = call_model(url, model, messages, tools=tools)
+        response = call_model(url, model, messages, tools=tools, seed=seed)
+        raw_calls.append({"stage": "first",
+                          "request": {"messages": messages, "tools": tools},
+                          "response": response})
     except Exception as exc:  # noqa: BLE001 - surfaced into the record
         response = {}
         error = f"{type(exc).__name__}: {exc}"
+        raw_calls.append({"stage": "first",
+                          "request": {"messages": messages, "tools": tools},
+                          "error": error})
     latency_ms = (time.perf_counter() - t0) * 1000.0
 
     call_source = "none"
@@ -751,7 +765,10 @@ def run_once(task, mode, engine, dec, urls, model, net, budget,
             # with the JSON contract, which is what small local models follow.
             try:
                 messages[0]["content"] = system + PROMPT_MODE_SUFFIX
-                retry = call_model(url, model, messages, tools=None)
+                retry = call_model(url, model, messages, tools=None, seed=seed)
+                raw_calls.append({"stage": "retry",
+                                  "request": {"messages": messages, "tools": None},
+                                  "response": retry})
                 rname, rargs, rsource = _extract_call(retry)
                 if rsource != "none":
                     response = retry
@@ -772,7 +789,7 @@ def run_once(task, mode, engine, dec, urls, model, net, budget,
     sim = response.get("x_sim") or {}
     finish = ((response.get("choices") or [{}])[0] or {}).get("finish_reason", "") or ""
 
-    return {
+    rec = {
         "task_id": task["id"],
         "gold_tool": task["gold_tool"],
         "mode": mode,
@@ -781,6 +798,13 @@ def run_once(task, mode, engine, dec, urls, model, net, budget,
         "msg_form": dec["msg_form"],
         "tool_strategy": dec["tool_strategy"],
         "engine_tool_tokens": dec["tool_tokens"],
+        # Actual schemas exposed. `top_k` is the selector; `k_used` is what the
+        # engine did with it (alpha can collapse a selector to fewer tools).
+        "k_used": dec["k_used"],
+        "task_kind": task.get("kind", ""),
+        "split": task.get("split", ""),
+        "taskset": task.get("taskset", ""),
+        "seed": seed if seed is not None else "",
         "selected_tools": "|".join(dec["selected"]),
         "gold_in_selected": task["gold_tool"] in dec["selected"],
         "prompt_tokens": usage.get("prompt_tokens", 0),
@@ -797,6 +821,19 @@ def run_once(task, mode, engine, dec, urls, model, net, budget,
         "engine_reason": dec["reason"],
         "error": error,
     }
+    if raw_dir:
+        raw_path = Path(raw_dir)
+        raw_path.mkdir(parents=True, exist_ok=True)
+        meta = dict(raw_meta or {})
+        meta.update({"task_id": task["id"], "seed": seed, "model": model,
+                     "success": ok, "detail": detail, "error": error})
+        stem = "_".join(str(meta.get(k, "") or "na") for k in
+                        ("model", "seed", "top_k", "util", "task_id"))
+        stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem)[:160]
+        (raw_path / (stem + ".json")).write_text(
+            json.dumps({"meta": meta, "calls": raw_calls}, ensure_ascii=False),
+            encoding="utf-8")
+    return rec
 
 
 # ---------------------------------------------------------------------------
@@ -853,7 +890,7 @@ GENERIC_VERIFIER_SYS_V2 = (
 
 def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
                   msg_mode="legacy", tool_mode="mock", mt_prompt="v2",
-                  tokens_left=None):
+                  tokens_left=None, seed=None):
     # `tool_mode == "mock"` is the historical path and must stay byte-identical:
     # no `tools` field, the original ROLE prompts, and the original parsing.
     real = tool_mode != "mock"
@@ -876,7 +913,7 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
     try:
         r1 = call_model(url, model, [{"role": "system", "content": planner_sys},
                                      {"role": "user", "content": task["utterance"]}],
-                        tools=tools)
+                        tools=tools, seed=seed)
     except Exception as exc:
         return {"task_id": task["id"], "mode": mode, "net": net["name"], "msg_form": form,
                 "summary_budget": summary_budget, "msg_mode": msg_mode,
@@ -896,7 +933,7 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
             try:
                 retry = call_model(url, model, [
                     {"role": "system", "content": planner_sys + PROMPT_MODE_SUFFIX},
-                    {"role": "user", "content": task["utterance"]}])
+                    {"role": "user", "content": task["utterance"]}], seed=seed)
                 rname, rargs, rsource = _extract_call(retry)
                 if rsource != "none":
                     r1 = retry
@@ -941,7 +978,7 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
         try:
             r2 = call_model(urls["edge"], model,
                             [{"role": "system", "content": exec_sys},
-                             {"role": "user", "content": msg1}])
+                             {"role": "user", "content": msg1}], seed=seed)
         except Exception as exc:  # noqa: BLE001 - recorded, not raised
             return {"task_id": task["id"], "gold_tool": task["gold_tool"], "mode": mode,
                     "net": net["name"], "route": dec["route"], "msg_form": form,
@@ -953,7 +990,7 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
                     "tool_mode": tool_mode, "mt_prompt": "generic"}
     else:
         r2 = call_model(urls["edge"], model, [{"role": "system", "content": exec_sys},
-                                              {"role": "user", "content": msg1}])
+                                              {"role": "user", "content": msg1}], seed=seed)
     lat += (time.perf_counter() - t0) * 1000
     tok += (r2.get("usage") or {}).get("prompt_tokens", 0)
     ctok += (r2.get("usage") or {}).get("completion_tokens", 0)
@@ -993,7 +1030,7 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
         try:
             r3 = call_model(urls["edge"], model,
                             [{"role": "system", "content": verifier_sys},
-                             {"role": "user", "content": msg2}])
+                             {"role": "user", "content": msg2}], seed=seed)
         except Exception as exc:  # noqa: BLE001 - recorded, not raised
             return {"task_id": task["id"], "gold_tool": task["gold_tool"], "mode": mode,
                     "net": net["name"], "route": dec["route"], "msg_form": form,
@@ -1006,7 +1043,7 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
                     "exec_args_ok": exec_args_ok}
     else:
         r3 = call_model(urls["edge"], model, [{"role": "system", "content": verifier_sys},
-                                              {"role": "user", "content": msg2}])
+                                              {"role": "user", "content": msg2}], seed=seed)
     lat += (time.perf_counter() - t0) * 1000
     tok += (r3.get("usage") or {}).get("prompt_tokens", 0)
     ctok += (r3.get("usage") or {}).get("completion_tokens", 0)
@@ -1039,6 +1076,9 @@ def run_multiturn(task, mode, engine, dec, urls, model, net, summary_budget=40,
         # separates a representation loss from a verifier mistake.
         msg2_has_args = all(a in msg2 for a in required)
         out.update({
+            "seed": seed if seed is not None else "",
+            "split": task.get("split", ""),
+            "taskset": task.get("taskset", ""),
             "mt_prompt_version": mt_prompt,
             "verified": verified,
             "call_source_planner": cs1,
@@ -1124,6 +1164,13 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="cap tasks per profile (0 = all)")
     ap.add_argument("--tasks", default="en", choices=("en", "zh", "hard", "para"),
                     help="task set: en | zh | hard (docs/21 evaluation set)")
+    ap.add_argument("--taskset", default="",
+                    help="path to a JSON task list (overrides --tasks); each item has "
+                         "id, utterance, gold_tool, required_args, difficulty, split")
+    ap.add_argument("--seed", type=int, default=None,
+                    help="sampling seed passed to Ollama and recorded per run")
+    ap.add_argument("--raw-dir", default="",
+                    help="if set, dump each request/response transcript as JSON")
     ap.add_argument("--policy", default="",
                     help="engine policy flags: tie,lowsignal,elbow,squeeze")
     ap.add_argument("--semantic", action="store_true",
@@ -1171,6 +1218,20 @@ def main():
         ap.error("--msg-mode guaranteed/auto only applies with --multiturn")
     task_set = {"zh": TASKS_ZH, "hard": TASKS_HARD, "para": TASKS_PARA}.get(
         args.tasks, TASKS)
+    if args.taskset:
+        raw_tasks = json.loads(Path(args.taskset).read_text(encoding="utf-8"))
+        if isinstance(raw_tasks, dict):
+            raw_tasks = raw_tasks.get("tasks", [])
+        task_set = [{
+            "id": t.get("id", f"task{i}"),
+            "utterance": t["utterance"],
+            "gold_tool": t["gold_tool"],
+            "required_args": t.get("required_args", []),
+            "difficulty": float(t.get("difficulty", 0.5)),
+            "split": t.get("split", ""),
+            "kind": t.get("kind", ""),
+            "taskset": t.get("taskset", ""),
+        } for i, t in enumerate(raw_tasks)]
     tasks = task_set[: args.limit] if args.limit else task_set
     sem_verbs = []
     if args.semantic:
@@ -1221,11 +1282,16 @@ def main():
                                                         args.model, net, sb, mm,
                                                         tool_mode=args.tool_mode or "mock",
                                                         mt_prompt=args.mt_prompt,
-                                                        tokens_left=budget["cap"] - budget["spent"])
+                                                        tokens_left=budget["cap"] - budget["spent"],
+                                                        seed=args.seed)
                                 else:
                                     rec = run_once(task, mode, engine, dec, urls,
                                                    args.model, net, budget,
-                                                   tool_mode=args.tool_mode or "auto")
+                                                   tool_mode=args.tool_mode or "auto",
+                                                   seed=args.seed,
+                                                   raw_dir=args.raw_dir or None,
+                                                   raw_meta={"top_k": top_k, "util": util,
+                                                             "mode": mode, "net": net["name"]})
                                 rec["budget_util"] = util
                                 rec["top_k"] = top_k
                                 rec["summary_budget"] = sb
@@ -1273,10 +1339,15 @@ def main():
             if r.get("codec_form"):
                 codec_forms[r.get("codec_form")] = codec_forms.get(r.get("codec_form"), 0) + 1
         ctoks = [r.get("codec_tokens") for r in rs if r.get("codec_tokens") is not None]
+        kused = [r.get("k_used") for r in rs if r.get("k_used") is not None]
+        etoks = [r.get("engine_tool_tokens") for r in rs
+                 if r.get("engine_tool_tokens") is not None]
         rows.append({
             "mode": mode, "net": net, "budget_util": util, "top_k": k,
             "summary_budget": sb, "msg_mode": mm, "runs": n,
             "success_rate": round(succ / n, 4) if n else 0.0,
+            "mean_k_used": round(statistics.mean(kused), 3) if kused else 0.0,
+            "mean_engine_tool_tokens": round(statistics.mean(etoks), 1) if etoks else 0.0,
             "mean_prompt_tokens": round(statistics.mean(ptoks), 1) if ptoks else 0.0,
             "mean_latency_ms": round(statistics.mean(lat), 2) if lat else 0.0,
             "cloud_calls": sum(r.get("cloud_calls", 0) for r in rs),
