@@ -37,14 +37,16 @@ export function writeText(ctx: common.UIAbilityContext, name: string, text: stri
   let f: fileIo.File | undefined = undefined;
   try {
     const p = ctx.filesDir + '/' + name;
-    // 先删再建：避免旧内容比新内容长时尾部残留
-    try {
-      fileIo.unlinkSync(p);
-    } catch (e) {
-      // 文件不存在是正常的，忽略
-    }
-    f = fileIo.openSync(p, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE);
+    const tmp = p + '.tmp';
+    f = fileIo.openSync(tmp, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
     fileIo.writeSync(f.fd, text);
+    fileIo.fsyncSync(f.fd);
+    fileIo.closeSync(f);
+    f = undefined;
+    if (fileIo.readTextSync(tmp) !== text) {
+      return false;
+    }
+    fileIo.renameSync(tmp, p);
     return true;
   } catch (e) {
     return false;
@@ -110,13 +112,13 @@ export function hasArchive(ctx: common.UIAbilityContext): boolean {
  * 这里要读用户通过选择器挑的任意位置的文件。
  * 两者共用同一套 UTF-8 解码逻辑。
  */
-export function readTextByUri(uri: string): string {
+export function readTextByUri(uri: string, maxBytes: number = 4 * 1024 * 1024): string {
   let f: fileIo.File | undefined = undefined;
   try {
     f = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
     const stat: fileIo.Stat = fileIo.statSync(f.fd);
     // 单文件上限 4MB：超过的不导入，避免一次读进内存把应用撑住
-    const MAX = 4 * 1024 * 1024;
+    const MAX = maxBytes;
     if (stat.size <= 0 || stat.size > MAX) {
       return '';
     }

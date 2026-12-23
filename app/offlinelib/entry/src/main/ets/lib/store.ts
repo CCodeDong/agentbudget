@@ -168,3 +168,39 @@ export function isValidSource(s: DocSource): boolean {
 export function makeDocId(seq: number, now: number): string {
   return 'd' + now.toString(36) + '-' + seq.toString(36);
 }
+
+/** 在替换运行中的资料库之前严格检查整份存档。 */
+export function parseArchive(json: string): DocStoreSnapshot {
+  const data = JSON.parse(json) as DocStoreSnapshot;
+  if (!data || data.version !== SNAPSHOT_VERSION || !Array.isArray(data.docs)) {
+    throw new Error('无法识别资料库格式');
+  }
+  const ids = new Set<string>();
+  for (const d of data.docs) {
+    if (!isValidDoc(d) || typeof d.uri !== 'string' || ids.has(d.id)
+      || (d.favorite !== undefined && typeof d.favorite !== 'boolean')
+      || (d.category !== undefined && typeof d.category !== 'string')
+      || (d.tags !== undefined && (!Array.isArray(d.tags) || d.tags.some((t: string) => typeof t !== 'string')))) {
+      throw new Error('资料缺损或编号重复');
+    }
+    ids.add(d.id);
+  }
+  return data;
+}
+
+export function parseTags(raw: string): string[] {
+  const tags: string[] = [];
+  raw.split(/[,，、\s]+/).forEach((tag: string) => {
+    if (tag.length > 0 && !tags.includes(tag)) {
+      tags.push(tag);
+    }
+  });
+  return tags;
+}
+
+export function filterDocs(docs: DocItem[], favorites: boolean, filter: string): DocItem[] {
+  const q = filter.trim().toLowerCase();
+  return docs.filter((d: DocItem) => (!favorites || d.favorite === true)
+    && (q === '' || (d.category ?? '').toLowerCase().includes(q)
+    || (d.tags ?? []).some((tag: string) => tag.toLowerCase().includes(q))));
+}

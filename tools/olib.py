@@ -33,6 +33,9 @@ DIST = CORE / "dist"
 # 按优先级找 tsc：项目内 -> DevEco 的几处 -> PATH
 TSC_CANDIDATES = [
     CORE / "node_modules" / "typescript" / "bin" / "tsc",
+    Path(r"D:\DevEco\DevEco Studio\tools\hvigor\hvigor-ohos-plugin\node_modules\typescript\bin\tsc"),
+    Path(r"D:\DevEco\DevEco Studio\tools\hvigor\hvigor\node_modules\typescript\bin\tsc"),
+    Path(r"D:\DevEco\DevEco Studio\tools\arktsdoc\node_modules\typescript\bin\tsc"),
     Path(r"D:\develop\DevEco Studio\tools\hvigor\hvigor-ohos-plugin\node_modules\typescript\bin\tsc"),
     Path(r"D:\develop\DevEco Studio\tools\hvigor\hvigor\node_modules\typescript\bin\tsc"),
     Path(r"D:\develop\DevEco Studio\tools\arktsdoc\node_modules\typescript\bin\tsc"),
