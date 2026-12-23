@@ -148,3 +148,10 @@ deliverables/仓颉项目1.5/实验数据/results_noise/runs.csv
 
 # AtomGit 导出目录（推送到西安交大开源社区，不进 GitHub）
 atomgit-仓颉/
+
+# ---------------------------------------------------------------------------
+# 2026-12-17 覆盖率重测产物（论文工作包/coverage 里已有报告副本）
+# ---------------------------------------------------------------------------
+projects/*/cov_output/
+projects/*/coverage_html/
+projects/*/0-std.testrunner.gcda

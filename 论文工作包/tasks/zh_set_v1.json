@@ -1,0 +1,428 @@
+{
+  "version": "v1",
+  "created": "2026-12-17",
+  "count": 30,
+  "fields": [
+    "id",
+    "utterance",
+    "gold_tool",
+    "required_args",
+    "difficulty",
+    "lang",
+    "split",
+    "source",
+    "annotator",
+    "kind"
+  ],
+  "tasks": [
+    {
+      "id": "calendar.create#zh0",
+      "utterance": "在 日历 上 安排 一个 会议 标题 设计 评审 开始 明天 三点",
+      "gold_tool": "calendar.create",
+      "required_args": [
+        "title",
+        "start"
+      ],
+      "difficulty": 0.8,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "calendar.create#zh1",
+      "utterance": "创建 一个 日程 标题 站会 开始 每个 工作日 早上",
+      "gold_tool": "calendar.create",
+      "required_args": [
+        "title",
+        "start"
+      ],
+      "difficulty": 0.8,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "calendar.create#zh2",
+      "utterance": "把 会议 加到 日历 标题 客户 电话 开始 十点",
+      "gold_tool": "calendar.create",
+      "required_args": [
+        "title",
+        "start"
+      ],
+      "difficulty": 0.8,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "calendar.create#zh3",
+      "utterance": "安排 日程 标题 项目 启动 开始 周五",
+      "gold_tool": "calendar.create",
+      "required_args": [
+        "title",
+        "start"
+      ],
+      "difficulty": 0.8,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "calendar.create#zh4",
+      "utterance": "日历 里 新建 会议 标题 看牙 开始 下周二",
+      "gold_tool": "calendar.create",
+      "required_args": [
+        "title",
+        "start"
+      ],
+      "difficulty": 0.8,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "calendar.create#zh5",
+      "utterance": "帮我 创建 一个 日程 会议 标题 学术 报告 开始 下午",
+      "gold_tool": "calendar.create",
+      "required_args": [
+        "title",
+        "start"
+      ],
+      "difficulty": 0.8,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "contact.lookup#zh0",
+      "utterance": "在 通讯录 里 查 联系人 名字 李伟",
+      "gold_tool": "contact.lookup",
+      "required_args": [
+        "name"
+      ],
+      "difficulty": 0.2,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "contact.lookup#zh1",
+      "utterance": "找 联系人 名字 张老师",
+      "gold_tool": "contact.lookup",
+      "required_args": [
+        "name"
+      ],
+      "difficulty": 0.2,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "contact.lookup#zh2",
+      "utterance": "查 联系人 电话 供应商 的 那位",
+      "gold_tool": "contact.lookup",
+      "required_args": [
+        "name"
+      ],
+      "difficulty": 0.2,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "contact.lookup#zh3",
+      "utterance": "在 通讯录 搜索 联系人 名字 助教",
+      "gold_tool": "contact.lookup",
+      "required_args": [
+        "name"
+      ],
+      "difficulty": 0.2,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "contact.lookup#zh4",
+      "utterance": "查 一下 联系人 名字 王芳",
+      "gold_tool": "contact.lookup",
+      "required_args": [
+        "name"
+      ],
+      "difficulty": 0.2,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "contact.lookup#zh5",
+      "utterance": "从 昨天的 会议 邀请 里 找 联系人 名字",
+      "gold_tool": "contact.lookup",
+      "required_args": [
+        "name"
+      ],
+      "difficulty": 0.2,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "file.search#zh0",
+      "utterance": "搜索 文件 关键字 季度 报告 草稿 数量 十",
+      "gold_tool": "file.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "file.search#zh1",
+      "utterance": "查找 文档 预算 表格 数量 五",
+      "gold_tool": "file.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "file.search#zh2",
+      "utterance": "搜索 文件 里 上周 的 课件 数量 十",
+      "gold_tool": "file.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "file.search#zh3",
+      "utterance": "查找 资料 文献 综述 数量 三",
+      "gold_tool": "file.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "file.search#zh4",
+      "utterance": "搜索 文件 实验 日志 数量 十",
+      "gold_tool": "file.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "file.search#zh5",
+      "utterance": "查找 文件 项目 方案 修订 数量 五",
+      "gold_tool": "file.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "notice.send#zh0",
+      "utterance": "发 一个 通知 内容 截止 日期 快到了",
+      "gold_tool": "notice.send",
+      "required_args": [
+        "text"
+      ],
+      "difficulty": 0.2,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "notice.send#zh1",
+      "utterance": "发 通知 内容 编译 完成",
+      "gold_tool": "notice.send",
+      "required_args": [
+        "text"
+      ],
+      "difficulty": 0.2,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "notice.send#zh2",
+      "utterance": "发 一个 提醒 通知 内容 会议 链接",
+      "gold_tool": "notice.send",
+      "required_args": [
+        "text"
+      ],
+      "difficulty": 0.2,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "notice.send#zh3",
+      "utterance": "发 通知 内容 电量 低",
+      "gold_tool": "notice.send",
+      "required_args": [
+        "text"
+      ],
+      "difficulty": 0.2,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "notice.send#zh4",
+      "utterance": "发 提醒 通知 内容 记得 交 作业",
+      "gold_tool": "notice.send",
+      "required_args": [
+        "text"
+      ],
+      "difficulty": 0.2,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "notice.send#zh5",
+      "utterance": "发 一个 通知 内容 下载 完成",
+      "gold_tool": "notice.send",
+      "required_args": [
+        "text"
+      ],
+      "difficulty": 0.2,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "web.search#zh0",
+      "utterance": "网页 搜索 最新 智能体 框架 新闻 数量 十",
+      "gold_tool": "web.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "web.search#zh1",
+      "utterance": "网上 搜索 明天 天气 预报 数量 五",
+      "gold_tool": "web.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "web.search#zh2",
+      "utterance": "网页 搜索 那个 接口 文档 数量 三",
+      "gold_tool": "web.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "web.search#zh3",
+      "utterance": "网上 查找 新 版本 发布 说明 数量 五",
+      "gold_tool": "web.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "web.search#zh4",
+      "utterance": "网页 搜索 端侧 推理 论文 数量 十",
+      "gold_tool": "web.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "web.search#zh5",
+      "utterance": "网上 搜索 去 会议 的 火车 时刻 数量 五",
+      "gold_tool": "web.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "lang": "zh",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    }
+  ],
+  "note": "30 条中文任务（与英文基础集共用 5 个金标工具）。"
+}

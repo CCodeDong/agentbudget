@@ -1,0 +1,37 @@
+# —— 引用信息（CITATION.cff）
+# 注意：作者列表与顺序待最终确认（用户 2026-12-17 说"作者信息最后再处理"）。
+# 当前按团队成员填写；如有改动请只改本文件。
+
+cff-version: 1.2.0
+message: "If you use this software or its artifacts, please cite it as below."
+type: software
+title: "Budget-Aware Joint Scheduling of Tool Context, Message Representation and Placement for On-Device Multi-Agent Systems"
+version: 0.3
+date-released: 2026-12-17
+license: Apache-2.0
+repository-code: "https://github.com/CCodeDong/agentbudget"
+keywords:
+  - on-device multi-agent systems
+  - budget-aware scheduling
+  - tool context injection
+  - Cangjie language
+  - HarmonyOS
+authors:
+  - family-names: Xie
+    given-names: Dongcheng
+  - family-names: Li
+    given-names: Congrong
+  - family-names: Chen
+    given-names: Wan
+preferred-citation:
+  type: article
+  title: "预算感知的端侧多智能体上下文调度"
+  authors:
+    - family-names: Xie
+      given-names: Dongcheng
+    - family-names: Li
+      given-names: Congrong
+    - family-names: Chen
+      given-names: Wan
+  year: 2026
+  status: preprint

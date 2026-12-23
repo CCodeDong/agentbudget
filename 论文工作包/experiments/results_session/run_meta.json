@@ -1,0 +1,20 @@
+{
+  "accounting": "charged = prompt_tokens + completion_tokens",
+  "arms": [
+    "reset",
+    "carry"
+  ],
+  "cloud_cap": 10,
+  "engine": "D:\\codecj\\agentbudget\\projects\\agentbudget4cj\\bin\\agentbudget4cj.exe",
+  "engine_sha256": "a53f677f82632ebb1f70fa67395740b0905a3d1cf3c222722a9e4104b5fd584d",
+  "git_head": "e61418d8723ad4f5679ad72a46a6860b7795d54f",
+  "presets": [
+    "main",
+    "start",
+    "sanity",
+    "eager"
+  ],
+  "python": "3.15.1",
+  "rows": 2040,
+  "tasks": 30
+}

@@ -1,0 +1,460 @@
+<html>
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+  <title>Cangjie Code Coverage Report</title>
+  <style media="screen" type="text/css">
+  body
+{
+  color: #000000;
+  background-color: #FFFFFF;
+}
+
+a:link
+{
+  color: #000080;
+  text-decoration: underline;
+}
+a:visited
+{
+  color: maroon;
+  text-decoration: underline;
+}
+a:active
+{
+  color: #000080;
+  text-decoration: underline;
+}
+
+td
+{
+  font-family: sans-serif;
+}
+td.title
+{
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding-bottom: 10px;
+  font-size: 20pt;
+  font-weight: 700;
+}
+td.headerName
+{
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  color: #000;
+  padding-right: 6px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+td.headerValue
+{
+  text-align: left;
+  color: #284FA8;
+  font-family: sans-serif;
+  font-weight: 700;
+  white-space: nowrap;
+}
+td.headerTableEntry
+{
+  text-align: right;
+  color: #000;
+  font-weight: 700;
+  white-space: nowrap;
+  padding: 0 4px 0 12px;
+  background-color: #ADD8E6;
+}
+td.headerValueLeg
+{
+  text-align: left;
+  color: #000;
+  font-size: 0.8em;
+  white-space: nowrap;
+  padding-top: 2px;
+}
+td.hr
+{
+  background-color: navy;
+  height:3px;
+}
+td.footer
+{
+  text-align: center;
+  padding-top: 3px;
+  font-family: sans-serif;
+}
+
+/* Cangjie Coverage Table Head */
+td.coverTableHead
+{
+  text-align: center;
+  color: #ffffff;
+  background-color: SteelBlue;
+  font-family: sans-serif;
+  font-size: 1.2em;
+  white-space: nowrap;
+  padding: 4px 4px;
+}
+
+/* Cangjie Coverage File */
+td.coverFile
+{
+  text-align: left;
+  padding-left: 10px;
+  padding-right: 20px;
+  color: #000;
+  background-color: #ADD8E6;
+  font-family: monospace;
+  font-weight: 700;
+  font-size: 1.1em;
+}
+td.coverBar
+{
+  padding-left: 10px;
+  padding-right: 10px;
+  background-color: #ADD8E6;
+}
+td.coverBarOutline
+{
+  background-color: #ffffff;
+}
+
+/* Cangjie Coverage Value */
+td.coverValue
+{
+  padding: 2px 10px 0 10px;
+  text-align: right;
+  font-family: sans-serif;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+/* Cangjie Coverage Link Details */
+a.detail {
+  font-size: 80%;
+}
+a.detail:link,
+a.detail:visited {
+  color: #B8D0FF;
+}
+a.detail:active {
+  color: #FFFFFF;
+}
+
+.graph-container {
+  /* Chart Container Style */
+  color: #000;
+  font-weight: 700;
+  float: left;
+}
+
+.graph {
+  /*Chart body style*/
+  float: left;
+  background-color: #fff;
+  position: relative;
+  width: 280px;
+  padding: 0;
+}
+
+.graph .bar {
+    display: block;
+    position: relative;
+    border: 1px solid #000;
+    text-align: center;
+    color: white;
+    height: 10px;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 0.75rem;
+    line-height: 1.9;
+}
+
+/* Cangjie Coverage Graph Bar */
+.graph .bar span{
+    position:absolute;
+    left:1em
+}
+
+td.coveredLine,
+span.coveredLine
+{
+    background-color: LightGreen!important;
+}
+
+td.uncoveredLine,
+span.uncoveredLine
+{
+    background-color: LightPink!important;
+}
+
+.linebranch, .linecount
+{
+    border-right: 1px gray solid;
+    background-color: lightgray;
+}
+
+.linebranchDetails
+{
+    position: relative;
+}
+.linebranchSummary
+{
+    cursor: help;
+}
+.linebranchContents
+{
+    font-family: sans-serif;
+    font-size: small;
+    text-align: left;
+    position: absolute;
+    width: 15em;
+    padding: 1em;
+    background: white;
+    border: solid gray 1px;
+    box-shadow: 5px 5px 10px gray;
+    z-index: 1; /* show in front of the table entries */
+}
+
+.takenBranch
+{
+    color: Green!important;
+    cursor: help;
+}
+
+.notTakenBranch
+{
+    color: Red!important;
+    cursor: help;
+}
+
+.src
+{
+    padding-left: 13px;
+}
+
+.srcHeader,
+span.takenBranch,
+span.notTakenBranch
+{
+    font-family: "Fira Code", "Consolas", "Courier New", Courier, monospace;
+    font-weight: 700;
+}
+
+pre
+{
+    height: 15px;
+    margin: 0;
+}
+
+.lineno {
+    background-color: #EFE383;
+}
+.lineno {
+    border-right: 1px solid #BBB15F;
+}
+  </style>
+</head>
+
+<body>
+
+  <table width="100%" border=0 cellspacing=0 cellpadding=0>
+    <tr><td class="title">Cangjie Code Coverage Report</td></tr>
+    <hr class="hr" />
+
+    <tr>
+      <td width="100%">
+        <table cellpadding=1 border=0 width="100%">
+          <tr>
+            <td class="headerName">Files:</td>
+            <td class="headerValue">11</td>
+            <td width="5%"></td>
+            <td width="15%"></td>
+            <td width="10%" class="headerValue" style="text-align:right;">Hit</td>
+            <td width="10%" class="headerValue" style="text-align:right;">Total</td>
+            <td width="15%" class="headerValue" style="text-align:right;">Coverage</td>
+          </tr>
+          <tr>
+            <td class="headerName">Date:</td>
+            <td class="headerValue">2026-12-23 13:05:25</td>
+            <td></td>
+            <td class="headerName">Lines:</td>
+            <td class="headerTableEntry">1611</td>
+            <td class="headerTableEntry">1912</td>
+            <td class="headerTableEntry" style="background-color:Yellow">84.3 %</td>
+          </tr>
+          <tr>
+            <td class="headerName">Legend:</td>
+            <td class="headerValueLeg">
+              <span style="background-color:LightPink">low: &lt; 75.0 %</span>
+              <span style="background-color:Yellow">medium: &gt;= 75.0 %</span>
+              <span style="background-color:LightGreen">high: &gt;= 90.0 %</span>
+            </td>
+            <td></td>
+            <td class="headerName">Branches:</td>
+            <td class="headerTableEntry">650</td>
+            <td class="headerTableEntry">1142</td>
+            <td class="headerTableEntry" style="background-color:LightPink">56.9 % </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <hr class="hr" />
+  </table>
+
+  <center>
+  <table width="80%" cellpadding="1" cellspacing="1" border="0">
+    <!-- Cangjie Coverage Table Width -->
+    <tr>
+      <td width="44%">&nbsp;</td>
+      <td width="8%">&nbsp;</td>
+      <td width="8%">&nbsp;</td>
+      <td width="8%">&nbsp;</td>
+      <td width="8%">&nbsp;</td>
+      <td width="8%">&nbsp;</td>
+    </tr>
+    <tr>
+      <td class="coverTableHead">File</td>
+      <td class="coverTableHead" colspan="3">Lines</td>
+      <td class="coverTableHead" colspan="2">Branches</td>
+    </tr>
+
+    <tr>
+    <td class="coverFile" ><a href="src_bench.cj.html">src\bench.cj</a></td>
+    <td class="coverBar" align="center" >
+    <table border=0 cellspacing=0 cellpadding=1><tr><td class="coverBarOutline">
+            <div class="graph"><strong class="bar" style="width:28.6%; background-color:red"></strong></div>
+            </td></tr></table>
+    </td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightPink;">14 / 49</td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightPink;">28.6 %</td>
+    <td class="CoverValue" style="background-color:LightPink;">14 /98</td>
+    <td class="CoverValue" style="background-color:LightPink;">14.3 %</td>
+</tr> <tr>
+    <td class="coverFile" style="background-color:LightSteelBlue"><a href="src_budget.cj.html">src\budget.cj</a></td>
+    <td class="coverBar" align="center" style="background-color:LightSteelBlue">
+    <table border=0 cellspacing=0 cellpadding=1><tr><td class="coverBarOutline">
+            <div class="graph"><strong class="bar" style="width:93.8%; background-color:green"></strong></div>
+            </td></tr></table>
+    </td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightGreen;">45 / 48</td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightGreen;">93.8 %</td>
+    <td class="CoverValue" style="background-color:LightPink;">31 /48</td>
+    <td class="CoverValue" style="background-color:LightPink;">64.6 %</td>
+</tr> <tr>
+    <td class="coverFile" ><a href="src_codec.cj.html">src\codec.cj</a></td>
+    <td class="coverBar" align="center" >
+    <table border=0 cellspacing=0 cellpadding=1><tr><td class="coverBarOutline">
+            <div class="graph"><strong class="bar" style="width:98.3%; background-color:green"></strong></div>
+            </td></tr></table>
+    </td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightGreen;">116 / 118</td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightGreen;">98.3 %</td>
+    <td class="CoverValue" style="background-color:Yellow;">74 /92</td>
+    <td class="CoverValue" style="background-color:Yellow;">80.4 %</td>
+</tr> <tr>
+    <td class="coverFile" style="background-color:LightSteelBlue"><a href="src_codec2_test.cj.html">src\codec2_test.cj</a></td>
+    <td class="coverBar" align="center" style="background-color:LightSteelBlue">
+    <table border=0 cellspacing=0 cellpadding=1><tr><td class="coverBarOutline">
+            <div class="graph"><strong class="bar" style="width:99.2%; background-color:green"></strong></div>
+            </td></tr></table>
+    </td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightGreen;">241 / 243</td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightGreen;">99.2 %</td>
+    <td class="CoverValue" style="background-color:Yellow;">12 /16</td>
+    <td class="CoverValue" style="background-color:Yellow;">75.0 %</td>
+</tr> <tr>
+    <td class="coverFile" ><a href="src_main.cj.html">src\main.cj</a></td>
+    <td class="coverBar" align="center" >
+    <table border=0 cellspacing=0 cellpadding=1><tr><td class="coverBarOutline">
+            <div class="graph"><strong class="bar" style="width:40.7%; background-color:red"></strong></div>
+            </td></tr></table>
+    </td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightPink;">127 / 312</td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightPink;">40.7 %</td>
+    <td class="CoverValue" style="background-color:LightPink;">85 /238</td>
+    <td class="CoverValue" style="background-color:LightPink;">35.7 %</td>
+</tr> <tr>
+    <td class="coverFile" style="background-color:LightSteelBlue"><a href="src_noise.cj.html">src\noise.cj</a></td>
+    <td class="coverBar" align="center" style="background-color:LightSteelBlue">
+    <table border=0 cellspacing=0 cellpadding=1><tr><td class="coverBarOutline">
+            <div class="graph"><strong class="bar" style="width:91.7%; background-color:green"></strong></div>
+            </td></tr></table>
+    </td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightGreen;">33 / 36</td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightGreen;">91.7 %</td>
+    <td class="CoverValue" style="background-color:LightPink;">68 /128</td>
+    <td class="CoverValue" style="background-color:LightPink;">53.1 %</td>
+</tr> <tr>
+    <td class="coverFile" ><a href="src_router.cj.html">src\router.cj</a></td>
+    <td class="coverBar" align="center" >
+    <table border=0 cellspacing=0 cellpadding=1><tr><td class="coverBarOutline">
+            <div class="graph"><strong class="bar" style="width:93.5%; background-color:green"></strong></div>
+            </td></tr></table>
+    </td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightGreen;">29 / 31</td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightGreen;">93.5 %</td>
+    <td class="CoverValue" style="background-color:LightPink;">24 /54</td>
+    <td class="CoverValue" style="background-color:LightPink;">44.4 %</td>
+</tr> <tr>
+    <td class="coverFile" style="background-color:LightSteelBlue"><a href="src_scheduler.cj.html">src\scheduler.cj</a></td>
+    <td class="coverBar" align="center" style="background-color:LightSteelBlue">
+    <table border=0 cellspacing=0 cellpadding=1><tr><td class="coverBarOutline">
+            <div class="graph"><strong class="bar" style="width:87.4%; background-color:yellow"></strong></div>
+            </td></tr></table>
+    </td>
+    <td class="CoverValue" style="font-weight:bold; background-color:Yellow;">194 / 222</td>
+    <td class="CoverValue" style="font-weight:bold; background-color:Yellow;">87.4 %</td>
+    <td class="CoverValue" style="background-color:LightPink;">138 /192</td>
+    <td class="CoverValue" style="background-color:LightPink;">71.9 %</td>
+</tr> <tr>
+    <td class="coverFile" ><a href="src_scheduler_fuzz_test.cj.html">src\scheduler_fuzz_test.cj</a></td>
+    <td class="coverBar" align="center" >
+    <table border=0 cellspacing=0 cellpadding=1><tr><td class="coverBarOutline">
+            <div class="graph"><strong class="bar" style="width:98.4%; background-color:green"></strong></div>
+            </td></tr></table>
+    </td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightGreen;">241 / 245</td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightGreen;">98.4 %</td>
+    <td class="CoverValue" style="background-color:LightPink;">65 /100</td>
+    <td class="CoverValue" style="background-color:LightPink;">65.0 %</td>
+</tr> <tr>
+    <td class="coverFile" style="background-color:LightSteelBlue"><a href="src_scheduler_test.cj.html">src\scheduler_test.cj</a></td>
+    <td class="coverBar" align="center" style="background-color:LightSteelBlue">
+    <table border=0 cellspacing=0 cellpadding=1><tr><td class="coverBarOutline">
+            <div class="graph"><strong class="bar" style="width:99.2%; background-color:green"></strong></div>
+            </td></tr></table>
+    </td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightGreen;">380 / 383</td>
+    <td class="CoverValue" style="font-weight:bold; background-color:LightGreen;">99.2 %</td>
+    <td class="CoverValue" style="background-color:Yellow;">49 /62</td>
+    <td class="CoverValue" style="background-color:Yellow;">79.0 %</td>
+</tr> <tr>
+    <td class="coverFile" ><a href="src_tool.cj.html">src\tool.cj</a></td>
+    <td class="coverBar" align="center" >
+    <table border=0 cellspacing=0 cellpadding=1><tr><td class="coverBarOutline">
+            <div class="graph"><strong class="bar" style="width:84.9%; background-color:yellow"></strong></div>
+            </td></tr></table>
+    </td>
+    <td class="CoverValue" style="font-weight:bold; background-color:Yellow;">191 / 225</td>
+    <td class="CoverValue" style="font-weight:bold; background-color:Yellow;">84.9 %</td>
+    <td class="CoverValue" style="background-color:Yellow;">90 /114</td>
+    <td class="CoverValue" style="background-color:Yellow;">78.9 %</td>
+</tr>
+
+    <tr>
+      <td colspan="6">&nbsp;</td>
+    </tr>
+  </table>
+  </center>
+
+  <table width="100%" border=0 cellspacing=0 cellpadding=0>
+    <tr><td class="hr"><td></tr>
+    <tr><td class="footer">Generated by: cjcov (Version Cangjie Coverage: 1.0.5)</a></td></tr>
+  </table>
+  <br>
+
+</body>
+
+</html>
