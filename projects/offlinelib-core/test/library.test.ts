@@ -41,3 +41,17 @@ test('旧存档可读取，未知版本、重复 ID 和非法标签在恢复前�
     assert.ok(rejected);
   }
 });
+
+test('快捷收藏保留原件、标签与排序，恢复后可取消', async () => {
+  const s = create();
+  const first = await s.importDocument({ ...note('A'), tags: ['说明'], category: '设备' });
+  await s.importDocument(note('B'));
+  const before = s.documents()[0];
+  assert.equal(s.setFavorite('missing', true), false);
+  assert.equal(s.setFavorite(first.docId, true), true);
+  const restored = create();
+  restored.load(s.save());
+  assert.deepEqual(restored.documents()[0], { ...before, favorite: true });
+  assert.equal(restored.setFavorite(first.docId, false), true);
+  assert.equal(filterDocs(restored.documents(), true, '').length, 0);
+});
