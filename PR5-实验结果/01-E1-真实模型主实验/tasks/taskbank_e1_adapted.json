@@ -1,0 +1,1322 @@
+{
+ "note": "Adapted from the built-in en/hard/para/zh sets because taskbank_v1.json was not present in this workspace",
+ "dev": 30,
+ "test": 74,
+ "total": 104,
+ "tasks": [
+  {
+   "id": "calendar.create#0",
+   "utterance": "create a calendar event for the design review tomorrow at three",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "calendar.create#1",
+   "utterance": "add a calendar event titled standup every weekday morning",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "calendar.create#2",
+   "utterance": "put a calendar event on my schedule for the client call",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "calendar.create#3",
+   "utterance": "schedule a calendar event for the project kickoff on friday",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "calendar.create#4",
+   "utterance": "make a calendar event for the dentist appointment next tuesday",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "calendar.create#5",
+   "utterance": "create a calendar event to remind me about the conference talk",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "contact.lookup#0",
+   "utterance": "look up a contact named Li Wei in my address book",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.2,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "contact.lookup#1",
+   "utterance": "find the contact record for my supervisor Zhang",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.2,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "contact.lookup#2",
+   "utterance": "find the contact card for the person from the vendor",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.2,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "contact.lookup#3",
+   "utterance": "search my contact list for the person from the vendor",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.2,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "contact.lookup#4",
+   "utterance": "look up a contact so I can email the teaching assistant",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.2,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "contact.lookup#5",
+   "utterance": "identify the contact name from yesterday's meeting invite",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.2,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "file.search#0",
+   "utterance": "search files for the quarterly report draft",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "file.search#1",
+   "utterance": "find files containing the budget spreadsheet",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "file.search#2",
+   "utterance": "search my files for the lecture slides from last week",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "file.search#3",
+   "utterance": "locate files by keyword about the literature review",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "file.search#4",
+   "utterance": "search files for anything mentioning the experiment log",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "file.search#5",
+   "utterance": "find the file with the project proposal revision",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "notice.send#0",
+   "utterance": "send a notification to remind me about the deadline",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "notice.send#1",
+   "utterance": "post a notification that the build finished",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "notice.send#2",
+   "utterance": "send a notification with the meeting link",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "notice.send#3",
+   "utterance": "push a notification about the low battery warning",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "notice.send#4",
+   "utterance": "send a notification telling me to submit the assignment",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "notice.send#5",
+   "utterance": "post a notification when the download completes",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "web.search#0",
+   "utterance": "search the web for the latest news on agent frameworks",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "web.search#1",
+   "utterance": "search online for tomorrow's weather forecast",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "web.search#2",
+   "utterance": "search the web for the documentation of that API",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "web.search#3",
+   "utterance": "find online the release notes for the new version",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "web.search#4",
+   "utterance": "search the web for recent papers about on-device inference",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "web.search#5",
+   "utterance": "search online for the train schedule to the conference",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "dev",
+   "taskset": "en",
+   "kind": ""
+  },
+  {
+   "id": "sms.send#nosig0",
+   "utterance": "please help me with this thing",
+   "gold_tool": "sms.send",
+   "required_args": [
+    "to",
+    "body"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "nosig"
+  },
+  {
+   "id": "sms.send#nosig1",
+   "utterance": "do the usual thing for me",
+   "gold_tool": "sms.send",
+   "required_args": [
+    "to",
+    "body"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "nosig"
+  },
+  {
+   "id": "sms.send#nosig2",
+   "utterance": "just take care of it",
+   "gold_tool": "sms.send",
+   "required_args": [
+    "to",
+    "body"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "nosig"
+  },
+  {
+   "id": "sms.send#nosig3",
+   "utterance": "work on that for a moment",
+   "gold_tool": "sms.send",
+   "required_args": [
+    "to",
+    "body"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "nosig"
+  },
+  {
+   "id": "email.compose#nosig0",
+   "utterance": "please help me with this thing",
+   "gold_tool": "email.compose",
+   "required_args": [
+    "to",
+    "subject",
+    "body"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "nosig"
+  },
+  {
+   "id": "email.compose#nosig1",
+   "utterance": "do the usual thing for me",
+   "gold_tool": "email.compose",
+   "required_args": [
+    "to",
+    "subject",
+    "body"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "nosig"
+  },
+  {
+   "id": "email.compose#nosig2",
+   "utterance": "just take care of it",
+   "gold_tool": "email.compose",
+   "required_args": [
+    "to",
+    "subject",
+    "body"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "nosig"
+  },
+  {
+   "id": "email.compose#nosig3",
+   "utterance": "work on that for a moment",
+   "gold_tool": "email.compose",
+   "required_args": [
+    "to",
+    "subject",
+    "body"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "nosig"
+  },
+  {
+   "id": "music.play#nosig0",
+   "utterance": "please help me with this thing",
+   "gold_tool": "music.play",
+   "required_args": [
+    "track"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "nosig"
+  },
+  {
+   "id": "music.play#nosig1",
+   "utterance": "do the usual thing for me",
+   "gold_tool": "music.play",
+   "required_args": [
+    "track"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "nosig"
+  },
+  {
+   "id": "music.play#nosig2",
+   "utterance": "just take care of it",
+   "gold_tool": "music.play",
+   "required_args": [
+    "track"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "nosig"
+  },
+  {
+   "id": "music.play#nosig3",
+   "utterance": "work on that for a moment",
+   "gold_tool": "music.play",
+   "required_args": [
+    "track"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "nosig"
+  },
+  {
+   "id": "calendar.create#weak0",
+   "utterance": "send a message about the title",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "weak"
+  },
+  {
+   "id": "calendar.create#weak1",
+   "utterance": "send a text message with the start value",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "weak"
+  },
+  {
+   "id": "contact.lookup#weak0",
+   "utterance": "send a message and compose an email with the name",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "weak"
+  },
+  {
+   "id": "contact.lookup#weak1",
+   "utterance": "send a text message with the name of the contact",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "weak"
+  },
+  {
+   "id": "file.search#weak0",
+   "utterance": "send a message with the query and the limit",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "weak"
+  },
+  {
+   "id": "file.search#weak1",
+   "utterance": "compose an email with the query and limit",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "weak"
+  },
+  {
+   "id": "notice.send#weak0",
+   "utterance": "compose an email with the text",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "weak"
+  },
+  {
+   "id": "notice.send#weak1",
+   "utterance": "send a text message with the text",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "weak"
+  },
+  {
+   "id": "web.search#weak0",
+   "utterance": "send a message with the query and the limit value",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "weak"
+  },
+  {
+   "id": "web.search#weak1",
+   "utterance": "compose an email about the query and limit",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "weak"
+  },
+  {
+   "id": "file.search#ambig0",
+   "utterance": "search files and search the web",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "ambig"
+  },
+  {
+   "id": "file.search#ambig1",
+   "utterance": "search the web for files",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "ambig"
+  },
+  {
+   "id": "web.search#ambig0",
+   "utterance": "search the web and search my files",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "ambig"
+  },
+  {
+   "id": "web.search#ambig1",
+   "utterance": "search files then search the web",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "ambig"
+  },
+  {
+   "id": "notice.send#ambig0",
+   "utterance": "send a notification and send a text message",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "ambig"
+  },
+  {
+   "id": "notice.send#ambig1",
+   "utterance": "send a text message or a notification",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "ambig"
+  },
+  {
+   "id": "sms.send#ambig0",
+   "utterance": "send a text message and send a notification",
+   "gold_tool": "sms.send",
+   "required_args": [
+    "to",
+    "body"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "ambig"
+  },
+  {
+   "id": "sms.send#ambig1",
+   "utterance": "send a notification or a text message",
+   "gold_tool": "sms.send",
+   "required_args": [
+    "to",
+    "body"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "ambig"
+  },
+  {
+   "id": "music.play#ambig0",
+   "utterance": "play music by name and look up a contact by name",
+   "gold_tool": "music.play",
+   "required_args": [
+    "track"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "ambig"
+  },
+  {
+   "id": "music.play#ambig1",
+   "utterance": "play music and look up a contact",
+   "gold_tool": "music.play",
+   "required_args": [
+    "track"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "hard",
+   "kind": "ambig"
+  },
+  {
+   "id": "calendar.create#para0",
+   "utterance": "what is on my agenda tomorrow at three",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "para",
+   "kind": ""
+  },
+  {
+   "id": "calendar.create#para1",
+   "utterance": "block out an hour for the design review on friday",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "para",
+   "kind": ""
+  },
+  {
+   "id": "contact.lookup#para0",
+   "utterance": "how do I reach my supervisor Zhang",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "para",
+   "kind": ""
+  },
+  {
+   "id": "contact.lookup#para1",
+   "utterance": "get me the number for the vendor guy",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "para",
+   "kind": ""
+  },
+  {
+   "id": "file.search#para0",
+   "utterance": "dig up the slides I used last week",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "para",
+   "kind": ""
+  },
+  {
+   "id": "file.search#para1",
+   "utterance": "where did I save the budget spreadsheet",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "para",
+   "kind": ""
+  },
+  {
+   "id": "notice.send#para0",
+   "utterance": "remind me to submit the homework before midnight",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "para",
+   "kind": ""
+  },
+  {
+   "id": "notice.send#para1",
+   "utterance": "ping me when the build finishes",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "para",
+   "kind": ""
+  },
+  {
+   "id": "web.search#para0",
+   "utterance": "look up the release notes for this version",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "para",
+   "kind": ""
+  },
+  {
+   "id": "web.search#para1",
+   "utterance": "who won the match last night",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "para",
+   "kind": ""
+  },
+  {
+   "id": "music.play#para0",
+   "utterance": "put on something by Taylor Swift",
+   "gold_tool": "music.play",
+   "required_args": [
+    "track"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "para",
+   "kind": ""
+  },
+  {
+   "id": "weather.query#para0",
+   "utterance": "do I need an umbrella tomorrow",
+   "gold_tool": "weather.query",
+   "required_args": [
+    "city"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "para",
+   "kind": ""
+  },
+  {
+   "id": "calendar.create#zh0",
+   "utterance": "在 日历 上 安排 一个 会议 标题 设计 评审 开始 明天 三点",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "calendar.create#zh1",
+   "utterance": "创建 一个 日程 标题 站会 开始 每个 工作日 早上",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "calendar.create#zh2",
+   "utterance": "把 会议 加到 日历 标题 客户 电话 开始 十点",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "calendar.create#zh3",
+   "utterance": "安排 日程 标题 项目 启动 开始 周五",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "calendar.create#zh4",
+   "utterance": "日历 里 新建 会议 标题 看牙 开始 下周二",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "calendar.create#zh5",
+   "utterance": "帮我 创建 一个 日程 会议 标题 学术 报告 开始 下午",
+   "gold_tool": "calendar.create",
+   "required_args": [
+    "title",
+    "start"
+   ],
+   "difficulty": 0.8,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "contact.lookup#zh0",
+   "utterance": "在 通讯录 里 查 联系人 名字 李伟",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "contact.lookup#zh1",
+   "utterance": "找 联系人 名字 张老师",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "contact.lookup#zh2",
+   "utterance": "查 联系人 电话 供应商 的 那位",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "contact.lookup#zh3",
+   "utterance": "在 通讯录 搜索 联系人 名字 助教",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "contact.lookup#zh4",
+   "utterance": "查 一下 联系人 名字 王芳",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "contact.lookup#zh5",
+   "utterance": "从 昨天的 会议 邀请 里 找 联系人 名字",
+   "gold_tool": "contact.lookup",
+   "required_args": [
+    "name"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "file.search#zh0",
+   "utterance": "搜索 文件 关键字 季度 报告 草稿 数量 十",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "file.search#zh1",
+   "utterance": "查找 文档 预算 表格 数量 五",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "file.search#zh2",
+   "utterance": "搜索 文件 里 上周 的 课件 数量 十",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "file.search#zh3",
+   "utterance": "查找 资料 文献 综述 数量 三",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "file.search#zh4",
+   "utterance": "搜索 文件 实验 日志 数量 十",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "file.search#zh5",
+   "utterance": "查找 文件 项目 方案 修订 数量 五",
+   "gold_tool": "file.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "notice.send#zh0",
+   "utterance": "发 一个 通知 内容 截止 日期 快到了",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "notice.send#zh1",
+   "utterance": "发 通知 内容 编译 完成",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "notice.send#zh2",
+   "utterance": "发 一个 提醒 通知 内容 会议 链接",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "notice.send#zh3",
+   "utterance": "发 通知 内容 电量 低",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "notice.send#zh4",
+   "utterance": "发 提醒 通知 内容 记得 交 作业",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "notice.send#zh5",
+   "utterance": "发 一个 通知 内容 下载 完成",
+   "gold_tool": "notice.send",
+   "required_args": [
+    "text"
+   ],
+   "difficulty": 0.2,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "web.search#zh0",
+   "utterance": "网页 搜索 最新 智能体 框架 新闻 数量 十",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "web.search#zh1",
+   "utterance": "网上 搜索 明天 天气 预报 数量 五",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "web.search#zh2",
+   "utterance": "网页 搜索 那个 接口 文档 数量 三",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "web.search#zh3",
+   "utterance": "网上 查找 新 版本 发布 说明 数量 五",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "web.search#zh4",
+   "utterance": "网页 搜索 端侧 推理 论文 数量 十",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  },
+  {
+   "id": "web.search#zh5",
+   "utterance": "网上 搜索 去 会议 的 火车 时刻 数量 五",
+   "gold_tool": "web.search",
+   "required_args": [
+    "query",
+    "limit"
+   ],
+   "difficulty": 0.5,
+   "split": "test",
+   "taskset": "zh",
+   "kind": ""
+  }
+ ]
+}

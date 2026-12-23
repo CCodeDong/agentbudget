@@ -1,0 +1,74 @@
+[
+ {
+  "type": "function",
+  "function": {
+   "name": "calendar.create",
+   "description": "create a calendar event",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "title": {
+      "type": "string",
+      "description": "the title argument"
+     },
+     "start": {
+      "type": "string",
+      "description": "the start argument"
+     }
+    },
+    "required": [
+     "title",
+     "start"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "file.search",
+   "description": "search files by keyword",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "the query argument"
+     },
+     "limit": {
+      "type": "string",
+      "description": "the limit argument"
+     }
+    },
+    "required": [
+     "query",
+     "limit"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "web.search",
+   "description": "search the web",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "the query argument"
+     },
+     "limit": {
+      "type": "string",
+      "description": "the limit argument"
+     }
+    },
+    "required": [
+     "query",
+     "limit"
+    ]
+   }
+  }
+ }
+]

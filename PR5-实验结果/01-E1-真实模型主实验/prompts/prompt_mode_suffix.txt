@@ -1,0 +1,5 @@
+
+
+Respond with ONLY a JSON object, no prose and no markdown:
+{"tool": "<tool name>", "arguments": {<parameter>: <value>, ...}}
+Use one of the tools listed above.
