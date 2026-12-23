@@ -17,6 +17,7 @@
  */
 
 import { InvertedIndex, Candidate, locateSpans } from './index';
+import { expandQuery } from './aliases';
 import {
   Hit, Span, Chunk, ScoreDiagnostics, SearchOptions, SearchResult, BudgetInput, BudgetDecision
 } from './types';
@@ -252,7 +253,10 @@ export function mergeAdjacentHits(hits: Hit[]): Hit[] {
  * `options.mergeAdjacent` → 选出 top-k 之后，把同文档相接的块合并
  */
 export function search(index: InvertedIndex, query: string, options: SearchOptions): SearchResult {
-  const candidates = index.score(query);
+  // 别名扩展只影响「交给索引的查询文本」，后续切词/打分/高亮完全复用。
+  const effectiveQuery = options.expandAliases === true ? expandQuery(query) : query;
+  const titleWeight = options.titleWeight !== undefined ? options.titleWeight : 0;
+  const candidates = index.score(effectiveQuery, titleWeight, options.exactIdBoost === true);
   const diag = diagnose(candidates);
 
   let k: number;
@@ -283,6 +287,47 @@ export function search(index: InvertedIndex, query: string, options: SearchOptio
     return { hits: mergeAdjacentHits(hits), k: k, kSource: kSource, diagnostics: diag };
   }
   return { hits: hits, k: k, kSource: kSource, diagnostics: diag };
+}
+
+/** 同一份资料的命中集合。 */
+export interface DocumentHits {
+  docId: string;
+  /** 组内最高分。 */
+  score: number;
+  /** 组内最高分的那条命中（界面用它做代表行）。 */
+  best: Hit;
+  /** 该资料的全部命中块（保持检索返回的顺序）。 */
+  hits: Hit[];
+}
+
+/**
+ * 把块级命中按资料聚合。
+ *
+ * 检索本身返回的是「块」；用户想看到的是一份一份的资料。
+ * 聚合只做分组与排序，不丢任何命中块（展开时仍可看到同一资料的其他命中原句）。
+ * 组间按组内最高分降序；组内保持检索原顺序。
+ */
+export function groupHitsByDocument(hits: Hit[]): DocumentHits[] {
+  const groups: DocumentHits[] = [];
+  const at: Map<string, number> = new Map<string, number>();
+  for (let i = 0; i < hits.length; i++) {
+    const h = hits[i];
+    const docId = h.chunk.docId;
+    const pos = at.get(docId);
+    if (pos === undefined) {
+      at.set(docId, groups.length);
+      groups.push({ docId: docId, score: h.score, best: h, hits: [h] });
+    } else {
+      const g = groups[pos];
+      g.hits.push(h);
+      if (h.score > g.score) {
+        g.score = h.score;
+        g.best = h;
+      }
+    }
+  }
+  groups.sort((a: DocumentHits, b: DocumentHits) => b.score - a.score);
+  return groups;
 }
 
 /**

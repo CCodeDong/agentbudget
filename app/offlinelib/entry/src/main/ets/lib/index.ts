@@ -12,11 +12,14 @@
  */
 
 import { Chunk, DocItem, Span } from './types';
-import { terms, tokenize } from './tokenize';
+import { terms, tokenize, isIdentifierTerm } from './tokenize';
 
 /** BM25 参数。默认值是文献里的常用取值。 */
 export const BM25_K1 = 1.5;
 export const BM25_B = 0.75;
+
+/** 编号类查询词（如 AB923、301）精确命中时加到块上的固定加分。 */
+export const EXACT_ID_BOOST = 5;
 
 /** 分块参数。 */
 export interface ChunkOptions {
@@ -53,6 +56,18 @@ export class InvertedIndex {
   private liveLengthSum: number = 0;
 
   /**
+   * 标题倒排。与正文倒排分开存：
+   *   - 标题不计入 chunkCount / 倒排，旧行为与旧测试不受影响；
+   *   - 只有在 SearchOptions.titleWeight > 0 时才参与打分；
+   *   - 删除/替换/清空索引时同步维护。
+   */
+  private titlePostings: Map<string, Map<string, number>> = new Map<string, Map<string, number>>();
+  /** docId → 标题原文。只有标题命中、正文没有命中时用它生成标题命中。 */
+  private titles: Map<string, string> = new Map<string, string>();
+  /** docId → 标题词项数（标题 BM25 的长度归一化）。 */
+  private titleLengths: Map<string, number> = new Map<string, number>();
+
+  /**
    * 墓碑超过这个比例就自动压缩。
    *
    * 为什么需要：墓碑让删除变成 O(文档块数) 而不是 O(全库)，
@@ -76,6 +91,9 @@ export class InvertedIndex {
     this.liveIdx = [];
     this.liveCount = 0;
     this.liveLengthSum = 0;
+    this.titlePostings = new Map<string, Map<string, number>>();
+    this.titles = new Map<string, string>();
+    this.titleLengths = new Map<string, number>();
   }
 
   /** 加入一个块。重复 id 会被忽略（幂等，便于增量建库）。 */
@@ -123,6 +141,7 @@ export class InvertedIndex {
    * 返回被标记删除的块数。
    */
   public removeDocument(docId: string): number {
+    this.removeTitle(docId);
     let removed = 0;
     for (let i = 0; i < this.liveIdx.length; i++) {
       const phys = this.liveIdx[i];
@@ -258,7 +277,54 @@ export class InvertedIndex {
         added += 1;
       }
     }
+    this.indexTitle(doc);
     return added;
+  }
+
+  /** 把标题加入独立的标题倒排。重复调用会先清掉旧标题（幂等）。 */
+  private indexTitle(doc: DocItem): void {
+    this.removeTitle(doc.id);
+    const title = doc.title;
+    if (title.length === 0) {
+      return;
+    }
+    const toks = tokenize(title);
+    if (toks.length === 0) {
+      return;
+    }
+    this.titles.set(doc.id, title);
+    this.titleLengths.set(doc.id, toks.length);
+    const tfMap: Map<string, number> = new Map<string, number>();
+    for (let i = 0; i < toks.length; i++) {
+      const term = toks[i].term;
+      tfMap.set(term, (tfMap.get(term) ?? 0) + 1);
+    }
+    tfMap.forEach((tf: number, term: string) => {
+      let perDoc = this.titlePostings.get(term);
+      if (perDoc === undefined) {
+        perDoc = new Map<string, number>();
+        this.titlePostings.set(term, perDoc);
+      }
+      perDoc.set(doc.id, tf);
+    });
+  }
+
+  /** 从标题倒排里删掉一份文档。 */
+  private removeTitle(docId: string): void {
+    if (!this.titles.has(docId)) {
+      return;
+    }
+    this.titles.delete(docId);
+    this.titleLengths.delete(docId);
+    const emptyTerms: string[] = [];
+    this.titlePostings.forEach((perDoc: Map<string, number>, term: string) => {
+      if (perDoc.delete(docId) && perDoc.size === 0) {
+        emptyTerms.push(term);
+      }
+    });
+    for (let i = 0; i < emptyTerms.length; i++) {
+      this.titlePostings.delete(emptyTerms[i]);
+    }
   }
 
   /** 平均块长度（词项数）。只统计活块——墓碑不该影响 avgdl。 */
@@ -284,15 +350,68 @@ export class InvertedIndex {
     return this.chunks[this.liveIdx[i]];
   }
 
+  /** 单个标题词已覆盖绝大多数文档时，预筛省下的工作不足以抵消候选集开销。 */
+  public broadTitleMatch(keys: string[]): boolean {
+    for (let i = 0; i < keys.length; i++) {
+      const titles = this.titlePostings.get(keys[i]);
+      if (titles !== undefined && titles.size >= this.titles.size * 0.8) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** 从现有倒排表获取可能有关联的文档，不扫描无交集的正文。 */
+  public documentsForTerms(keys: string[]): Set<string> {
+    const ids = new Set<string>();
+    for (let i = 0; i < keys.length; i++) {
+      const body = this.postings.get(keys[i]);
+      const title = this.titlePostings.get(keys[i]);
+      if (body !== undefined) {
+        body.forEach((_p: Posting, idx: number) => {
+          if (!this.deleted[idx]) {
+            ids.add(this.chunks[idx].docId);
+          }
+        });
+      }
+      if (title !== undefined) {
+        title.forEach((_tf: number, id: string) => { ids.add(id); });
+      }
+    }
+    return ids;
+  }
+
+  /** 单个编号只替换一处常见 OCR 混淆字符，不扩大普通短词查询。 */
+  public similarCodes(query: string, includeTitle: boolean): string[] {
+    const q = query.trim().toLowerCase();
+    const found: string[] = [];
+    if (!/^[a-z0-9]{5,32}$/.test(q) || !/[0-9]/.test(q)) {
+      return found;
+    }
+    const from = 'o0i1l1';
+    const to = '0o1i1l';
+    for (let i = 0; i < q.length; i++) {
+      for (let j = 0; j < from.length; j++) {
+        if (q.charAt(i) === from.charAt(j)) {
+          const code = q.substring(0, i) + to.charAt(j) + q.substring(i + 1);
+          if (this.postings.has(code) || (includeTitle && this.titlePostings.has(code))) {
+            found.push(code);
+          }
+        }
+      }
+    }
+    return found;
+  }
+
   /**
    * BM25 打分。
    *
    * 返回**全部候选**（未截断）的得分，按降序排。
    * 不截断是刻意的：自适应 top-k 需要看完整分布才能找断层（见 search.ts）。
    */
-  public score(query: string): Candidate[] {
+  public score(query: string, titleWeight: number = 0, exactIdBoost: boolean = false): Candidate[] {
     const qTerms = terms(query);
-    if (qTerms.length === 0 || this.chunks.length === 0) {
+    if (qTerms.length === 0 || (this.chunks.length === 0 && this.titles.size === 0)) {
       return [];
     }
 
@@ -320,11 +439,15 @@ export class InvertedIndex {
       const df = perChunk.size;
       // BM25 的 IDF，加 1 保证非负
       const idf = Math.log((N - df + 0.5) / (df + 0.5) + 1);
+      const idTerm = exactIdBoost && isIdentifierTerm(term);
 
       perChunk.forEach((p: Posting, idx: number) => {
         const dl = this.lengths[idx];
         const denom = p.tf + BM25_K1 * (1 - BM25_B + (BM25_B * dl) / avgdl);
-        const gain = (idf * (p.tf * (BM25_K1 + 1))) / denom;
+        let gain = (idf * (p.tf * (BM25_K1 + 1))) / denom;
+        if (idTerm) {
+          gain += EXACT_ID_BOOST;
+        }
         acc.set(idx, (acc.get(idx) ?? 0) + gain);
 
         let m = matched.get(idx);
@@ -333,6 +456,72 @@ export class InvertedIndex {
           matched.set(idx, m);
         }
         m.set(term, p.tf);
+      });
+    }
+
+    // ---- 标题打分（可选，titleWeight > 0 才启用）----
+    const extra: Candidate[] = [];
+    if (titleWeight > 0 && this.titles.size > 0) {
+      const Nt = this.titles.size;
+      let totalTitleLen = 0;
+      this.titleLengths.forEach((len: number) => { totalTitleLen += len; });
+      const avgTitle = Nt > 0 ? totalTitleLen / Nt : 0;
+      const titleScores: Map<string, number> = new Map<string, number>();
+      const titleMatched: Map<string, Map<string, number>> = new Map<string, Map<string, number>>();
+
+      for (let qi = 0; qi < uniq.length; qi++) {
+        const term = uniq[qi];
+        const perDoc = this.titlePostings.get(term);
+        if (perDoc === undefined) {
+          continue;
+        }
+        const df = perDoc.size;
+        const idf = Math.log((Nt - df + 0.5) / (df + 0.5) + 1);
+        perDoc.forEach((tf: number, docId: string) => {
+          const dl = this.titleLengths.get(docId) ?? 1;
+          const denom = tf + BM25_K1 * (1 - BM25_B + (BM25_B * dl) / avgTitle);
+          const idBonus = exactIdBoost && isIdentifierTerm(term) ? EXACT_ID_BOOST : 0;
+          const gain = ((idf * (tf * (BM25_K1 + 1))) / denom) * titleWeight + idBonus;
+          titleScores.set(docId, (titleScores.get(docId) ?? 0) + gain);
+          let tm = titleMatched.get(docId);
+          if (tm === undefined) {
+            tm = new Map<string, number>();
+            titleMatched.set(docId, tm);
+          }
+          tm.set(term, tf);
+        });
+      }
+
+      // 按正文块查一次标题分，避免标题和正文命中数相乘。
+      const bodyDocs = new Set<string>();
+      acc.forEach((v: number, idx: number) => {
+        if (!this.deleted[idx]) {
+          const id = this.chunks[idx].docId;
+          bodyDocs.add(id);
+          acc.set(idx, v + (titleScores.get(id) ?? 0));
+        }
+      });
+      titleScores.forEach((bonus: number, docId: string) => {
+        if (!bodyDocs.has(docId)) {
+          const title = this.titles.get(docId);
+          if (title !== undefined && title.length > 0) {
+            const tm = titleMatched.get(docId);
+            extra.push({
+              index: -1,
+              chunk: {
+                // seq/start/end 取 -1：保证 mergeAdjacentHits 不会把标题命中与正文块合并
+                id: docId + '#title',
+                docId: docId,
+                seq: -1,
+                start: -1,
+                end: -1,
+                text: title
+              },
+              score: bonus,
+              matched: tm !== undefined ? tm : new Map<string, number>()
+            });
+          }
+        }
       });
     }
 
@@ -351,6 +540,9 @@ export class InvertedIndex {
         matched: m !== undefined ? m : new Map<string, number>()
       });
     });
+    for (let i = 0; i < extra.length; i++) {
+      out.push(extra[i]);
+    }
 
     out.sort((a: Candidate, b: Candidate) => b.score - a.score);
     return out;

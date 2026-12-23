@@ -1,0 +1,492 @@
+{
+  "version": "v1",
+  "created": "2026-12-17",
+  "count": 32,
+  "fields": [
+    "id",
+    "utterance",
+    "gold_tool",
+    "required_args",
+    "difficulty",
+    "lang",
+    "split",
+    "source",
+    "annotator",
+    "kind"
+  ],
+  "tasks": [
+    {
+      "id": "sms.send#nosig0",
+      "utterance": "please help me with this thing",
+      "gold_tool": "sms.send",
+      "required_args": [
+        "to",
+        "body"
+      ],
+      "difficulty": 0.2,
+      "kind": "nosig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "sms.send#nosig1",
+      "utterance": "do the usual thing for me",
+      "gold_tool": "sms.send",
+      "required_args": [
+        "to",
+        "body"
+      ],
+      "difficulty": 0.2,
+      "kind": "nosig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "sms.send#nosig2",
+      "utterance": "just take care of it",
+      "gold_tool": "sms.send",
+      "required_args": [
+        "to",
+        "body"
+      ],
+      "difficulty": 0.2,
+      "kind": "nosig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "sms.send#nosig3",
+      "utterance": "work on that for a moment",
+      "gold_tool": "sms.send",
+      "required_args": [
+        "to",
+        "body"
+      ],
+      "difficulty": 0.2,
+      "kind": "nosig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "email.compose#nosig0",
+      "utterance": "please help me with this thing",
+      "gold_tool": "email.compose",
+      "required_args": [
+        "to",
+        "subject",
+        "body"
+      ],
+      "difficulty": 0.2,
+      "kind": "nosig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "email.compose#nosig1",
+      "utterance": "do the usual thing for me",
+      "gold_tool": "email.compose",
+      "required_args": [
+        "to",
+        "subject",
+        "body"
+      ],
+      "difficulty": 0.2,
+      "kind": "nosig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "email.compose#nosig2",
+      "utterance": "just take care of it",
+      "gold_tool": "email.compose",
+      "required_args": [
+        "to",
+        "subject",
+        "body"
+      ],
+      "difficulty": 0.2,
+      "kind": "nosig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "email.compose#nosig3",
+      "utterance": "work on that for a moment",
+      "gold_tool": "email.compose",
+      "required_args": [
+        "to",
+        "subject",
+        "body"
+      ],
+      "difficulty": 0.2,
+      "kind": "nosig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "music.play#nosig0",
+      "utterance": "please help me with this thing",
+      "gold_tool": "music.play",
+      "required_args": [
+        "track"
+      ],
+      "difficulty": 0.2,
+      "kind": "nosig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "music.play#nosig1",
+      "utterance": "do the usual thing for me",
+      "gold_tool": "music.play",
+      "required_args": [
+        "track"
+      ],
+      "difficulty": 0.2,
+      "kind": "nosig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "music.play#nosig2",
+      "utterance": "just take care of it",
+      "gold_tool": "music.play",
+      "required_args": [
+        "track"
+      ],
+      "difficulty": 0.2,
+      "kind": "nosig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "music.play#nosig3",
+      "utterance": "work on that for a moment",
+      "gold_tool": "music.play",
+      "required_args": [
+        "track"
+      ],
+      "difficulty": 0.2,
+      "kind": "nosig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "calendar.create#weak0",
+      "utterance": "send a message about the title",
+      "gold_tool": "calendar.create",
+      "required_args": [
+        "title",
+        "start"
+      ],
+      "difficulty": 0.8,
+      "kind": "weak",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "calendar.create#weak1",
+      "utterance": "send a text message with the start value",
+      "gold_tool": "calendar.create",
+      "required_args": [
+        "title",
+        "start"
+      ],
+      "difficulty": 0.8,
+      "kind": "weak",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "contact.lookup#weak0",
+      "utterance": "send a message and compose an email with the name",
+      "gold_tool": "contact.lookup",
+      "required_args": [
+        "name"
+      ],
+      "difficulty": 0.8,
+      "kind": "weak",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "contact.lookup#weak1",
+      "utterance": "send a text message with the name of the contact",
+      "gold_tool": "contact.lookup",
+      "required_args": [
+        "name"
+      ],
+      "difficulty": 0.8,
+      "kind": "weak",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "file.search#weak0",
+      "utterance": "send a message with the query and the limit",
+      "gold_tool": "file.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.8,
+      "kind": "weak",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "file.search#weak1",
+      "utterance": "compose an email with the query and limit",
+      "gold_tool": "file.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.8,
+      "kind": "weak",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "notice.send#weak0",
+      "utterance": "compose an email with the text",
+      "gold_tool": "notice.send",
+      "required_args": [
+        "text"
+      ],
+      "difficulty": 0.8,
+      "kind": "weak",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "notice.send#weak1",
+      "utterance": "send a text message with the text",
+      "gold_tool": "notice.send",
+      "required_args": [
+        "text"
+      ],
+      "difficulty": 0.8,
+      "kind": "weak",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "web.search#weak0",
+      "utterance": "send a message with the query and the limit value",
+      "gold_tool": "web.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.8,
+      "kind": "weak",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "web.search#weak1",
+      "utterance": "compose an email about the query and limit",
+      "gold_tool": "web.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.8,
+      "kind": "weak",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "file.search#ambig0",
+      "utterance": "search files and search the web",
+      "gold_tool": "file.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "kind": "ambig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "file.search#ambig1",
+      "utterance": "search the web for files",
+      "gold_tool": "file.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "kind": "ambig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "web.search#ambig0",
+      "utterance": "search the web and search my files",
+      "gold_tool": "web.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "kind": "ambig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "web.search#ambig1",
+      "utterance": "search files then search the web",
+      "gold_tool": "web.search",
+      "required_args": [
+        "query",
+        "limit"
+      ],
+      "difficulty": 0.5,
+      "kind": "ambig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "notice.send#ambig0",
+      "utterance": "send a notification and send a text message",
+      "gold_tool": "notice.send",
+      "required_args": [
+        "text"
+      ],
+      "difficulty": 0.2,
+      "kind": "ambig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "notice.send#ambig1",
+      "utterance": "send a text message or a notification",
+      "gold_tool": "notice.send",
+      "required_args": [
+        "text"
+      ],
+      "difficulty": 0.2,
+      "kind": "ambig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "sms.send#ambig0",
+      "utterance": "send a text message and send a notification",
+      "gold_tool": "sms.send",
+      "required_args": [
+        "to",
+        "body"
+      ],
+      "difficulty": 0.2,
+      "kind": "ambig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "sms.send#ambig1",
+      "utterance": "send a notification or a text message",
+      "gold_tool": "sms.send",
+      "required_args": [
+        "to",
+        "body"
+      ],
+      "difficulty": 0.2,
+      "kind": "ambig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "music.play#ambig0",
+      "utterance": "play music by name and look up a contact by name",
+      "gold_tool": "music.play",
+      "required_args": [
+        "track"
+      ],
+      "difficulty": 0.2,
+      "kind": "ambig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    },
+    {
+      "id": "music.play#ambig1",
+      "utterance": "play music and look up a contact",
+      "gold_tool": "music.play",
+      "required_args": [
+        "track"
+      ],
+      "difficulty": 0.2,
+      "kind": "ambig",
+      "lang": "en",
+      "split": "test",
+      "source": "self-authored",
+      "annotator": "谢东承"
+    }
+  ],
+  "note": "32 条困难任务（no-signal 12 / weak-gold 10 / ambiguous 10）。"
+}

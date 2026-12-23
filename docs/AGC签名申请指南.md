@@ -210,3 +210,33 @@ keytool -certreq -alias offlinelib_release -keystore D:\keys\offlinelib.p12 `
 - 上面的步骤是我**根据官方文档结构整理的**，没有实际操作过（我没有你的账号）
 - **证书/Profile 的审核时间我无法保证**——官方说通常很快，但没有承诺
 - 如果 AGC 界面与本文描述不一致（版本更新），**以 AGC 实际界面为准**，并把差异告诉我，我更新这份文档
+
+---
+
+## 十二、当前配置现状与 DevEco 自动签名（2026-12-23 补充）
+
+### 现状
+
+- `app/offlinelib/build-profile.json5` 的 `signingConfigs` 是**另一台机器上的调试自动签名**：keyAlias 为 `debugKey`，三个文件路径都在 `C:\Users\86178\.ohos\config\`。当前机器（用户 Crone）没有这些文件，`C:\Users\Crone\.ohos` 目录也不存在。
+- 包名已确定为 `com.xjtu.offlinelib`（见 `AppScope/app.json5`）。
+- 已在 `D:\DevEco\DevEco Studio` 下用 hvigor 验证：`CompileArkTS` 与 `PackageHap` 均通过，**只有 `SignHap` 因证书文件缺失失败**；产出 `entry-default-unsigned.hap`，不能安装。
+
+### 方式一：DevEco 自动签名（调试 / 模拟器，最快）
+
+1. DevEco Studio → **File → Open**，打开 `D:\codecj\agentbudget\app\offlinelib`（工程根是这个目录，不是仓库根）。
+2. 右上角登录华为账号（账号需已实名认证）。
+3. **File → Project Structure → Signing Configs**，勾选 **Automatically generate signature**；如提示确认包名，保持 `com.xjtu.offlinelib`。
+4. 点 **Apply / OK**。DevEco 会在 `C:\Users\Crone\.ohos\config\` 下生成 `.p12`、`.cer`、`.p7b`，并自动改写 `build-profile.json5` 的 `signingConfigs`（keyAlias 通常是 `debugKey`）。
+5. 要装真机，先连上设备并在 Device Manager 里能看到它；自动签名会把设备 UDID 登记进调试 Profile（设备数量有上限）。模拟器一般无需单独登记。
+6. 回到终端验证：
+   ```powershell
+   D:\Anaconda3\python.exe tools\deploy_offlinelib.py build
+   ```
+   看到 `SignHap` 通过、`app/offlinelib/entry/build/default/outputs/default/` 下出现 `*-signed.hap` 即可。构建脚本已指向 `D:\DevEco\DevEco Studio`，并把 `jbr\bin`（java）加入 PATH。
+
+### 注意
+
+- `.p12` 不要放进仓库，也不要提交；请离线备份（密钥库丢失会影响后续发布更新）。
+- 新生成的 `build-profile.json5` 会带加密后的密码字段，提交前确认是否适合入库。
+- **权限口径**：第六节列出的 `READ_IMAGEVIDEO`、`READ_WRITE_DOWNLOAD_DIRECTORY` 等与当前 `module.json5` 的 `requestPermissions: []`（零权限主张）不一致。填 Profile 权限时以 `module.json5` 实际声明为准，不要勾 `INTERNET`。
+- 上架仍需按第四至七节申请**发布**证书与发布 Profile；自动签名得到的调试包只能用于开发验证，不能上架。

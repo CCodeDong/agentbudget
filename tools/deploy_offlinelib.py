@@ -21,6 +21,7 @@ USAGE
 """
 
 import argparse
+import os
 import subprocess
 import sys
 import time
@@ -28,20 +29,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "app" / "offlinelib"
-DEV = Path(r"D:\develop\DevEco Studio")
+DEV = Path(r"D:\DevEco\DevEco Studio")
 HDC = DEV / "sdk" / "default" / "openharmony" / "toolchains" / "hdc.exe"
 BUNDLE = "com.xjtu.offlinelib"
 OUT = APP / "_out"
 SHOTS = OUT / "screenshots"
 
 
-def run(cmd, cwd=None, timeout=900, capture=False):
+def run(cmd, cwd=None, timeout=900, capture=False, env=None):
     """跑命令。
 
     capture=False 时继承 stdio —— 这在当前沙箱里是必须的：
     用管道捕获子进程输出会以 EPERM 失败。
     """
     kw = {"cwd": str(cwd) if cwd else None, "timeout": timeout}
+    if env is not None:
+        kw["env"] = env
     if capture:
         kw["capture_output"] = True
         kw["text"] = True
@@ -147,17 +150,22 @@ def build():
     )
     print(f"  {env_note}\n")
 
-    # 用 cmd 包装以便设置环境变量
-    cmd = (
-        f'set "DEVECO_SDK_HOME={DEV / "sdk"}" && '
-        f'set "HVIGOR_USER_HOME={hh}" && '
-        f'set "npm_config_cache={nc}" && '
-        f'set "npm_config_registry=https://registry.npmmirror.com" && '
-        f'set "PATH={DEV / "tools" / "node"};{DEV / "tools" / "ohpm" / "bin"};'
-        f'{DEV / "tools" / "hvigor" / "bin"};%PATH%" && '
-        f'hvigorw.bat assembleHap --no-daemon'
-    )
-    rc = run(["cmd", "/c", cmd], cwd=APP).returncode
+    # 通过 env 传环境变量，不走 `cmd /c set ... && ...`（带空格的路径在其中容易断掉）；
+    # jbr/bin 提供 java，PackageHap 阶段需要它（缺失时报 spawn java ENOENT）。
+    env = os.environ.copy()
+    env["DEVECO_SDK_HOME"] = str(DEV / "sdk")
+    env["HVIGOR_USER_HOME"] = str(hh)
+    env["npm_config_cache"] = str(nc)
+    env["npm_config_registry"] = "https://registry.npmmirror.com"
+    env["PATH"] = os.pathsep.join([
+        str(DEV / "tools" / "node"),
+        str(DEV / "tools" / "ohpm" / "bin"),
+        str(DEV / "tools" / "hvigor" / "bin"),
+        str(DEV / "jbr" / "bin"),
+        env.get("PATH", ""),
+    ])
+    bat = str(DEV / "tools" / "hvigor" / "bin" / "hvigorw.bat")
+    rc = run(["cmd", "/c", bat, "assembleHap", "--no-daemon"], cwd=APP, env=env).returncode
     print(f"\n  构建退出码 = {rc}")
 
     h = hap_path()

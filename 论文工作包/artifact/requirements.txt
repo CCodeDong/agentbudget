@@ -1,0 +1,12 @@
+# Python dependencies for the paper work package
+# (tested with Python 3.13.12 on Windows x86_64)
+
+matplotlib==3.11.0
+numpy==2.4.3
+
+# Optional: real-tokenizer recalibration (needs a tokenizer.json, not bundled)
+# tokenizers==0.23.3
+
+# NOT needed:
+#   pandas / scipy — analyze_stats.py is pure stdlib
+#   python-docx / python-pptx — only for generating reports/slides, not the paper

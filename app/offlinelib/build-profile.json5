@@ -5,13 +5,13 @@
         "name": "default",
         "type": "HarmonyOS",
         "material": {
-          "certpath": "C:\\Users\\86178\\.ohos\\config\\default_offlinelib_AWTgyify_mpM5n6TEYR1yc7kAcDUTBQDGzA0gFJ3lvE=.cer",
-          "keyAlias": "debugKey",
-          "keyPassword": "0000001B85AF5DA4C619E046FB6F4A08B48E886AFCA4A1C071AFCE2D38B5D1885880ABEF8D1E6032213576",
-          "profile": "C:\\Users\\86178\\.ohos\\config\\default_offlinelib_AWTgyify_mpM5n6TEYR1yc7kAcDUTBQDGzA0gFJ3lvE=.p7b",
+          "storeFile": "D:/keys/offlinelib-release.p12",
+          "storePassword": "00000034A0D8D4C9D73A3B4B1977F4B47DA5F2F8F159CCF6BEA0D4A689CF64C795815CEBE79F398CAF83CB06160FE260B5D243B22EDC152AEEF55CFFF5D59C04DE39E5BB",
+          "keyAlias": "release",
+          "keyPassword": "000000343D7102D42CC0DEFAA1BEE33AA5AAB75421D8C824339F04FB5E3C91750E52B5AEDA91D229D5EBA26B15406A8159A9D7092FF3FBF4E67CF442C424F5704CBEFC41",
           "signAlg": "SHA256withECDSA",
-          "storeFile": "C:\\Users\\86178\\.ohos\\config\\default_offlinelib_AWTgyify_mpM5n6TEYR1yc7kAcDUTBQDGzA0gFJ3lvE=.p12",
-          "storePassword": "0000001B86F8A6A28989E30C6261AE983B873A198ACB7FE4C0A9F8468A93E8DCE2299A2967606B11A2C117"
+          "profile": "D:\\keys\\offlinelib-release.p7b",
+          "certpath": "D:\\keys\\offlinelib-release.cer"
         }
       }
     ],

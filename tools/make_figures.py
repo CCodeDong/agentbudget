@@ -315,7 +315,9 @@ def fig6_a2a():
         msg = {"messageId": "msg-00000000-0000-0000-0000-000000000000", "role": 0,
                "parts": [{"text": v}]}
         total = len(enc(msg))
-        names.append(k); env.append(total - len(v)); pay.append(len(v))
+        # 载荷按 JSON 转义后的长度计（引号会被转义），否则信封会被多算 8 B
+        esc_v = len(enc(v)) - 2
+        names.append(k); env.append(total - esc_v); pay.append(esc_v)
 
     fig, ax = plt.subplots(figsize=(7.4, 4.2))
     xpos = np.arange(len(names))
@@ -495,7 +497,7 @@ def fig9_score_k():
             ax.annotate("", xy=(b["tok"], b["succ"] * 100), xytext=(a["tok"], a["succ"] * 100),
                         arrowprops=dict(arrowstyle="->", color=C_OK, lw=1.5, alpha=0.55))
 
-    ax.annotate("-72.6% vs 全量注入\n成功率相同", xy=(a["tok"], a["succ"] * 100),
+    ax.annotate("-71.0% vs 全量注入\n成功率相同", xy=(a["tok"], a["succ"] * 100),
                 xytext=(a["tok"] + 120, 92.2), fontsize=9.5, color=C_OK,
                 arrowprops=dict(arrowstyle="->", color=C_OK, lw=1.2))
 

@@ -136,27 +136,33 @@ def apply_to_project(key):
     media_e = APP / "entry" / "src" / "main" / "resources" / "base" / "media"
     media_a = APP / "AppScope" / "resources" / "base" / "media"
 
-    bg288 = gradient(288, C_BG_TOP, C_BG_BOT).convert("RGBA")
-    fg288 = make_foreground(288, key)
-    cover288 = Image.alpha_composite(bg288, fg288)
+    # 分层图标的背景层与前景层必须给 **1024x1024**。
+    #
+    # 应用市场审核退回意见（2026-12）：
+    #   「应用图标前景图尺寸为 288px*288px，标准要求尺寸 1024px*1024px」
+    #   「应用图标背景图尺寸为 288px*288px，标准要求尺寸 1024px*1024px」
+    # 之前按 288 生成，导致不合规。这里改成先按 1024 画，再缩出封面与启动图。
+    bg1024 = gradient(1024, C_BG_TOP, C_BG_BOT).convert("RGBA")
+    fg1024 = make_foreground(1024, key)
+    cover1024 = Image.alpha_composite(bg1024, fg1024)
 
-    cover288.resize((216, 216), Image.LANCZOS).save(media_a / "app_icon.png")
-    bg288.convert("RGB").save(media_e / "background.png")
-    fg288.save(media_e / "foreground.png")
-    cover288.resize((144, 144), Image.LANCZOS).save(media_e / "startIcon.png")
+    cover1024.resize((216, 216), Image.LANCZOS).save(media_a / "app_icon.png")
+    bg1024.convert("RGB").save(media_e / "background.png")
+    fg1024.save(media_e / "foreground.png")
+    cover1024.resize((144, 144), Image.LANCZOS).save(media_e / "startIcon.png")
 
     print("  已写入工程：")
     for name, size in (("AppScope/app_icon.png", "216x216"),
-                       ("entry/background.png", "288x288"),
-                       ("entry/foreground.png", "288x288"),
+                       ("entry/background.png", "1024x1024"),
+                       ("entry/foreground.png", "1024x1024"),
                        ("entry/startIcon.png", "144x144")):
         print(f"    {name:28} {size}")
 
     print("")
     print("  复核：")
     checks = ((media_a / "app_icon.png", (216, 216)),
-              (media_e / "background.png", (288, 288)),
-              (media_e / "foreground.png", (288, 288)),
+              (media_e / "background.png", (1024, 1024)),
+              (media_e / "foreground.png", (1024, 1024)),
               (media_e / "startIcon.png", (144, 144)))
     for path, want in checks:
         im = Image.open(path)

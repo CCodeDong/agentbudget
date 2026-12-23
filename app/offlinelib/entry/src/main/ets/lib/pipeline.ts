@@ -21,6 +21,7 @@
  * ⚠️ 纯 TS：不导入任何平台 Kit。OCR 由外部注入（见 ocr.ts）。
  */
 
+import { RelatedDoc, findRelatedDocuments, relationKeys } from './relation';
 import { InvertedIndex, chunkDocument, ChunkOptions, DEFAULT_CHUNK_OPTIONS } from './index';
 import { search, decideBudget } from './search';
 import { DocStore } from './store';
@@ -31,6 +32,9 @@ import {
 
 /** 导入一份资料的输入。 */
 export interface ImportInput {
+  favorite?: boolean;
+  category?: string;
+  tags?: string[];
   /** 用户可见的标题。 */
   title: string;
   /** 来源。决定是否需要 OCR。 */
@@ -60,6 +64,7 @@ export interface ImportOutcome {
 
 /** 一次查询的结果，含全部决策依据。 */
 export interface QueryOutcome {
+  approximate: boolean;
   hits: Hit[];
   k: number;
   kSource: 'fixed' | 'score-gap';
@@ -81,6 +86,14 @@ export interface QueryOutcome {
  */
 export class LibraryService {
   private store: DocStore;
+  // 只保留最近一份的关联结果，供展开、返回、重复检索复用。
+  private lastRelatedId: string = '';
+  private lastRelated: RelatedDoc[] = [];
+
+  private invalidateRelated(): void {
+    this.lastRelatedId = '';
+    this.lastRelated = [];
+  }
   private index: InvertedIndex;
   private ocr: OcrEngine;
   private chunkOpts: ChunkOptions;
@@ -158,16 +171,22 @@ export class LibraryService {
       return { ok: false, verdict: 'reject', docId: '', chunks: 0, message: '内容为空' };
     }
 
-    this.seq += 1;
+    do {
+      this.seq += 1;
+    } while (this.store.has('d' + this.seq.toString()));
     const docId = 'd' + this.seq.toString();
     const doc: DocItem = {
       id: docId,
       title: input.title,
       source: input.source,
       uri: input.uri,
-      addedAt: 0,
+      favorite: input.favorite,
+      category: input.category,
+      tags: input.tags,
+      addedAt: Date.now(),
       text: text
     };
+    this.invalidateRelated();
     this.store.put(doc);
 
     // 决策点：内容规模决定分块大小
@@ -213,7 +232,15 @@ export class LibraryService {
    * 最终 k 取两者的较小值，并报告是谁在限制。
    */
   public query(q: string, budget: BudgetInput, options: SearchOptions): QueryOutcome {
-    const r = search(this.index, q, options);
+    let r = search(this.index, q, options);
+    let approximate = false;
+    if (r.hits.length === 0 && options.ocrFallback === true) {
+      const similar = this.index.similarCodes(q, (options.titleWeight ?? 0) > 0);
+      if (similar.length > 0) {
+        r = search(this.index, similar.join(' '), options);
+        approximate = r.hits.length > 0;
+      }
+    }
 
     const bd = decideBudget(budget, this.averageChunkChars());
 
@@ -230,6 +257,7 @@ export class LibraryService {
       k: k,
       kSource: r.kSource,
       diagnostics: r.diagnostics,
+      approximate: approximate,
       budgetK: bd.k,
       budgetReason: bd.reason,
       limitedBy: limitedBy
@@ -267,6 +295,7 @@ export class LibraryService {
    * 存档里只有文档，没有索引（见 store.ts 的设计决定）。
    */
   public load(json: string): number {
+    this.invalidateRelated();
     const skipped = this.store.load(json);
     this.seq = this.store.size();
     this.rebuildIndex();
@@ -296,6 +325,7 @@ export class LibraryService {
    * 代价只与该文档的块数成正比；墓碑累积到阈值时引擎会自动压缩。
    */
   public removeDocument(id: string): boolean {
+    this.invalidateRelated();
     const ok = this.store.remove(id);
     if (ok) {
       this.index.removeDocument(id);
@@ -345,9 +375,13 @@ export class LibraryService {
       title: input.title,
       source: input.source,
       uri: input.uri,
+      favorite: input.favorite ?? old.favorite,
+      category: input.category ?? old.category,
+      tags: input.tags ?? old.tags,
       addedAt: old.addedAt,
       text: text
     };
+    this.invalidateRelated();
     this.store.put(doc);
     const added = this.index.replaceDocument(doc, this.chunkOptionsFor(text.length));
 
@@ -368,6 +402,34 @@ export class LibraryService {
   }
 
   /** 训练/演示用：列出全部文档。 */
+  public related(id: string): RelatedDoc[] {
+    if (id !== this.lastRelatedId || id.length === 0) {
+      this.lastRelated = this.computeRelated(id);
+      this.lastRelatedId = id;
+    }
+    return this.lastRelated.slice();
+  }
+
+  private computeRelated(id: string): RelatedDoc[] {
+    const anchor = this.store.get(id);
+    if (anchor === undefined) {
+      return [];
+    }
+    const keys = relationKeys(anchor);
+    // 纯短数字等无可用关键词时仍允许正文完全相同的副本。
+    if (keys.length === 0 || this.index.broadTitleMatch(keys)) {
+      return findRelatedDocuments(this.store.all(), id);
+    }
+    const docs: DocItem[] = [anchor];
+    this.index.documentsForTerms(keys).forEach((otherId: string) => {
+      const other = this.store.get(otherId);
+      if (other !== undefined && otherId !== id) {
+        docs.push(other);
+      }
+    });
+    return findRelatedDocuments(docs, id);
+  }
+
   public documents(): DocItem[] {
     return this.store.all();
   }
