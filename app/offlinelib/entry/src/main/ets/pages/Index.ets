@@ -12,10 +12,16 @@
  *    · 禁止 any / unknown / as unknown as
  */
 
+import { parseTags, filterDocs, parseArchive } from '../lib/store';
+import { verifyAttachments, copyPhoto, photoUrl, removePhoto, pdfText, exportArchive, selectArchive, restorePhoto } from '../lib/attachments';
+import { DocStoreSnapshot } from '../lib/types';
 import { LibraryService } from '../lib/pipeline';
 import { FakeOcrEngine } from '../lib/ocr';
 import { DocItem, Hit, Span, BudgetInput, SearchOptions, DocSource } from '../lib/types';
 import { QueryOutcome, ImportOutcome, ImportInput } from '../lib/pipeline';
+import { groupHitsByDocument, DocumentHits } from '../lib/search';
+import { RelatedDoc } from '../lib/relation';
+import { compareDocuments, ComparisonResult, FactDiff } from '../lib/compare';
 import { runSelfChecks, CheckSummary, CheckResult } from '../selfcheck/SelfCheck';
 import { probeCapabilities, CapabilityProbe } from '../selfcheck/Capability';
 import { common } from '@kit.AbilityKit';
@@ -28,8 +34,20 @@ import { runQualityTest, QualityRow, QUALITY_CASES } from '../selfcheck/OcrQuali
 
 const BUDGET: BudgetInput = { latencyBudgetMs: 500, memoryBudgetKb: 4096, batteryPercent: 80 };
 // mergeAdjacent：把同一文档里相接的命中块合并成一条，避免同一段话返回多次。
-const OPTS_FIXED: SearchOptions = { topK: 3, minK: 1, maxK: 20, mergeAdjacent: true };
-const OPTS_AUTO: SearchOptions = { topK: 0, minK: 1, maxK: 20, mergeAdjacent: true };
+// titleWeight / expandAliases / exactIdBoost：智能检索的三个开关（标题、别名、编号）。
+const OPTS_FIXED: SearchOptions = {
+  topK: 3, minK: 1, maxK: 20, mergeAdjacent: true,
+  titleWeight: 2, expandAliases: true, exactIdBoost: true, ocrFallback: true
+};
+const OPTS_AUTO: SearchOptions = {
+  topK: 0, minK: 1, maxK: 20, mergeAdjacent: true,
+  titleWeight: 2, expandAliases: true, exactIdBoost: true, ocrFallback: true
+};
+// 展开其余匹配：固定取满 20 条候选，让被 k 截掉的相关资料也能显示出来。
+const OPTS_EXPAND: SearchOptions = {
+  topK: 20, minK: 1, maxK: 20, mergeAdjacent: true,
+  titleWeight: 2, expandAliases: true, exactIdBoost: true, ocrFallback: true
+};
 
 @Entry
 @Component
@@ -48,6 +66,24 @@ struct Index {
   @State searchStatus: string = '输入关键词，或先在「资料」页添加一份内容';
   @State useAutoK: boolean = true;
 
+  // ---- 三方向增强：结果按资料聚合 / 展开其余匹配 / 相关资料 / 内容对照 ----
+  @State docGroups: DocumentHits[] = [];
+  @State expanded: boolean = false;
+  @State relatedDocs: RelatedDoc[] = [];
+  @State pickA: string = '';
+  @State pickATitle: string = '';
+  @State pickB: string = '';
+  @State pickBTitle: string = '';
+  @State cmpStatus: string = '';
+  @State compareOpen: boolean = false;
+  @State cmpTitleA: string = '';
+  @State cmpTitleB: string = '';
+  @State cmpSentA: string[] = [];
+  @State cmpSentB: string[] = [];
+  @State cmpDiffs: FactDiff[] = [];
+  @State cmpIdentical: boolean = false;
+  @State cmpDuplicate: boolean = false;
+
   @State docs: DocItem[] = [];
   @State docCount: number = 0;
   @State chunkCount: number = 0;
@@ -65,7 +101,7 @@ struct Index {
   @State caps: CapabilityProbe[] = [];
   @State ocrStatus: string = '未运行';
   @State ocrText: string = '';
-  @State pickStatus: string = '';
+  @State storageCheck: string = '';
   @State qualityRows: QualityRow[] = [];
   @State qualityStatus: string = '未运行';
   /** 持久化状态，显示在「资料」页顶部，让用户知道这次是不是真的存下来了。 */
@@ -95,7 +131,18 @@ struct Index {
   @State history: string[] = [];
 
   // ---- 文件导入 ----
-  @State fileStatus: string = '';
+  @State busy: boolean = false;
+  @State blocked: boolean = false;
+  @State favorites: boolean = false;
+  @State filter: string = '';
+  @State composing: boolean = false;
+  @State detailFavorite: boolean = false;
+  @State category: string = '';
+  @State tags: string = '';
+  @State picture: string = '';
+  @State backupStatus: string = '';
+  @State pendingCount: number = 0;
+  private pendingArchive: DocStoreSnapshot | undefined = undefined;
 
   aboutToAppear(): void {
     this.caps = probeCapabilities();
@@ -125,29 +172,37 @@ struct Index {
       }
       const json: string = readText(ctx, 'library.json');
       if (json.length === 0) {
-        this.persistStatus = '存档读取失败';
+        this.blocked = true;
+        this.persistStatus = '读取失败，已停止写入';
         return;
       }
+      parseArchive(json);
       const skipped: number = this.svc.load(json);
       this.refreshStats();
       this.persistStatus = skipped > 0
         ? `已恢复 ${this.svc.docCount()} 份（跳过 ${skipped} 条损坏数据）`
         : `已恢复 ${this.svc.docCount()} 份资料`;
     } catch (e) {
-      this.persistStatus = '恢复失败';
+      this.blocked = true;
+      this.persistStatus = '存档异常，已停止写入';
     }
   }
 
   /** 立即落盘。任何改动之后都要调用。 */
-  private persist(): void {
+  private persist(): boolean {
+    if (this.blocked) { return false; }
     try {
       const ctx = getContext(this) as common.UIAbilityContext;
       const ok = writeText(ctx, 'library.json', this.svc.save());
-      if (!ok) {
+      if (ok) {
+        this.persistStatus = '已保存到本机';
+      } else {
         this.persistStatus = '保存失败（改动仅在本次运行有效）';
       }
+      return ok;
     } catch (e) {
       this.persistStatus = '保存异常';
+      return false;
     }
   }
 
@@ -171,7 +226,19 @@ struct Index {
       });
   }
 
+  private clearResults(): void {
+    this.hits = [];
+    this.docGroups = [];
+    this.relatedDocs = [];
+    this.expanded = false;
+    this.kUsed = 0;
+    this.candidateCount = 0;
+    this.searchStatus = '请输入关键词搜索';
+  }
+
   private refreshStats(): void {
+    this.clearResults();
+    this.closeCompare();
     this.docs = this.svc.documents();
     this.docCount = this.svc.docCount();
     this.chunkCount = this.svc.chunkCount();
@@ -179,6 +246,15 @@ struct Index {
   }
 
   private doSearch(): void {
+    this.runSearch(false);
+  }
+
+  private doExpand(): void {
+    this.runSearch(true);
+  }
+
+  private runSearch(expand: boolean): void {
+    this.clearResults();
     const q: string = this.query.trim();
     if (q.length === 0) {
       this.searchStatus = '请先输入关键词';
@@ -188,9 +264,25 @@ struct Index {
       this.searchStatus = '资料库还是空的，请先在「资料」页添加内容';
       return;
     }
-    const opts: SearchOptions = this.useAutoK ? OPTS_AUTO : OPTS_FIXED;
+    let opts: SearchOptions = OPTS_AUTO;
+    if (expand) {
+      opts = OPTS_EXPAND;
+    } else if (!this.useAutoK) {
+      opts = OPTS_FIXED;
+    }
     const out: QueryOutcome = this.svc.query(q, BUDGET, opts);
+    this.expanded = expand;
     this.hits = out.hits;
+    this.docGroups = groupHitsByDocument(out.hits);
+    if (out.hits.length > 0) {
+      const anchor = out.hits[0].chunk.docId;
+      const visible = new Set<string>();
+      this.docGroups.forEach((g: DocumentHits) => { visible.add(g.docId); });
+      this.relatedDocs = this.svc.related(anchor)
+        .filter((r: RelatedDoc) => !visible.has(r.docId)).slice(0, 3);
+    } else {
+      this.relatedDocs = [];
+    }
     this.kUsed = out.k;
     this.kSource = out.kSource;
     this.limitedBy = out.limitedBy;
@@ -198,8 +290,97 @@ struct Index {
     this.candidateCount = out.diagnostics.candidateCount;
     this.searchStatus = out.hits.length === 0
       ? '没有找到相关内容'
-      : `找到 ${out.hits.length} 条（候选 ${out.diagnostics.candidateCount} 条）`;
+      : `找到 ${this.docGroups.length} 份资料（命中 ${out.hits.length} 处，候选 ${out.diagnostics.candidateCount} 处）`;
+    if (out.approximate) {
+      this.searchStatus = '仅找到相似编号，请逐位核对原文';
+    }
     this.pushHistory(q);
+  }
+
+  // -------------------------------------------------------------------------
+  // 内容对照（资料关联 + 对照）
+  // -------------------------------------------------------------------------
+
+  private pickForCompare(docId: string): void {
+    if (this.pickA.length === 0) {
+      this.pickA = docId;
+      this.pickATitle = this.titleOf(docId);
+      this.cmpStatus = `已选 A：${this.pickATitle}；再选一份资料对照`;
+      return;
+    }
+    if (this.pickA === docId) {
+      this.pickA = '';
+      this.pickATitle = '';
+      this.cmpStatus = '';
+      return;
+    }
+    this.pickB = docId;
+    this.pickBTitle = this.titleOf(docId);
+    this.openCompare();
+  }
+
+  private openCompare(): void {
+    let a: DocItem | undefined = undefined;
+    let b: DocItem | undefined = undefined;
+    for (let i = 0; i < this.docs.length; i++) {
+      if (this.docs[i].id === this.pickA) {
+        a = this.docs[i];
+      }
+      if (this.docs[i].id === this.pickB) {
+        b = this.docs[i];
+      }
+    }
+    if (a === undefined || b === undefined) {
+      this.cmpStatus = '选中的资料已不存在';
+      this.pickA = '';
+      this.pickB = '';
+      this.pickATitle = '';
+      this.pickBTitle = '';
+      return;
+    }
+    const r: ComparisonResult = compareDocuments(a, b);
+    this.cmpTitleA = a.title;
+    this.cmpTitleB = b.title;
+    this.cmpSentA = r.sentencesA;
+    this.cmpSentB = r.sentencesB;
+    this.cmpDiffs = r.diffs;
+    this.cmpIdentical = r.identical;
+    this.cmpDuplicate = r.duplicate;
+    this.compareOpen = true;
+  }
+
+  private closeCompare(): void {
+    this.compareOpen = false;
+    this.pickA = '';
+    this.pickATitle = '';
+    this.pickB = '';
+    this.pickBTitle = '';
+    this.cmpStatus = '';
+  }
+
+  private factKindLabel(kind: string): string {
+    if (kind === 'date') {
+      return '日期';
+    }
+    if (kind === 'time') {
+      return '时间';
+    }
+    if (kind === 'place') {
+      return '地点';
+    }
+    if (kind === 'amount') {
+      return '金额';
+    }
+    if (kind === 'change') {
+      return '变更词';
+    }
+    if (kind === 'schedule') {
+      return '日期与地点对应关系';
+    }
+    if (kind === 'identifier') {
+      return '编号';
+    }
+    return kind;
   }
 
   private doImport(): void {
@@ -216,6 +397,9 @@ struct Index {
         if (r.ok) {
           this.inputTitle = '';
           this.inputText = '';
+          this.composing = false;
+          this.filter = '';
+          this.favorites = false;
           this.refreshStats();
           // 每次改动立即落盘：HarmonyOS 里 UIAbility 可能被系统直接回收，
           // "退出时保存"不可靠。
@@ -226,11 +410,14 @@ struct Index {
   }
 
   private doRemove(id: string): void {
+    const old = this.docs.find((d: DocItem) => d.id === id);
     this.svc.removeDocument(id);
     this.refreshStats();
-    this.hits = [];
+    this.importStatus = '';
     this.searchStatus = '已删除，请重新搜索';
-    this.persist();
+    if (this.persist() && old !== undefined) {
+      removePhoto(getContext(this) as common.UIAbilityContext, old.uri);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -241,6 +428,10 @@ struct Index {
     for (let i = 0; i < this.docs.length; i++) {
       if (this.docs[i].id === id) {
         this.detailId = id;
+        this.detailFavorite = this.docs[i].favorite === true;
+        this.category = this.docs[i].category ?? '';
+        this.tags = (this.docs[i].tags ?? []).join(' ');
+        this.picture = photoUrl(getContext(this) as common.UIAbilityContext, this.docs[i].uri);
         this.detailTitle = this.docs[i].title;
         this.detailText = this.docs[i].text;
         this.detailEditing = false;
@@ -258,10 +449,18 @@ struct Index {
       this.detailStatus = '内容不能为空';
       return;
     }
+    const original = this.docs.find((d: DocItem) => d.id === this.detailId);
+    if (original === undefined) {
+      this.detailStatus = '资料已不存在';
+      return;
+    }
     const input: ImportInput = {
       title: this.detailTitle.trim().length > 0 ? this.detailTitle.trim() : '未命名资料',
-      source: 'note',
-      uri: 'note://edited/' + this.detailId,
+      favorite: this.detailFavorite,
+      category: this.category.trim(),
+      tags: parseTags(this.tags),
+      source: original.source,
+      uri: original.uri,
       text: t
     };
     this.svc.replaceDocument(this.detailId, input)
@@ -272,7 +471,6 @@ struct Index {
           this.refreshStats();
           this.persist();
           // 内容变了，旧结果已失效
-          this.hits = [];
           this.searchStatus = '资料已更新，请重新搜索';
         }
       })
@@ -325,47 +523,10 @@ struct Index {
   // -------------------------------------------------------------------------
 
   /**
-   * 用系统文件选择器导入 txt / md。
-   *
-   * DocumentViewPicker 和相册选择器一样**不需要申请权限**：
-   * 由系统界面让用户挑文件，应用只拿到那一个文件的 URI。
-   * 所以零权限的主张在这里同样成立。
-   */
-  private pickFileAndImport(): void {
-    this.fileStatus = '请选择 txt 或 md 文件…';
-    try {
-      const ctx = getContext(this) as common.UIAbilityContext;
-      // 局部变量不能叫 picker：会遮蔽导入的模块名（编译报「used before its declaration」）
-      const filePicker: picker.DocumentViewPicker = new picker.DocumentViewPicker(ctx);
-      const opts: picker.DocumentSelectOptions = new picker.DocumentSelectOptions();
-      opts.maxSelectNumber = 1;
-      const filters: string[] = ['.txt', '.md', '.markdown'];
-      opts.fileSuffixFilters = filters;
-
-      filePicker.select(opts)
-        .then((uris: string[]) => {
-          if (uris.length === 0) {
-            this.fileStatus = '没有选择文件';
-            return;
-          }
-          this.importFromUri(ctx, uris[0]);
-        })
-        .catch((_e: Error) => { this.fileStatus = '打开文件选择器失败'; });
-    } catch (e) {
-      this.fileStatus = '无法打开文件选择器';
-    }
-  }
-
-  /**
    * 从文件选择器返回的 URI 中取出可读的文件名。
    *
-   * ⚠️ 必须做 URL 解码。系统选择器给的 URI 里，中文文件名是百分号编码的：
-   *     file://docs/storage/.../%E8%AF%BB%E4%B9%A6%E7%AC%94%E8%AE%B0.txt
-   * 直接截取最后一段会得到「%E8%AF%BB...」，用户看到的标题就是一串乱码。
-   * 这是实际踩到的问题（导入「读书笔记-分布式系统.txt」后标题显示成编码串）。
-   *
-   * decodeURIComponent 遇到非法的 % 序列会抛异常，所以要用 try 兜底：
-   * 解不出来就退回原串，至少还能看到文件名的一部分，而不是整条失败。
+   * 系统选择器给的 URI 里中文文件名是百分号编码的，必须 decodeURIComponent；
+   * 但非法 % 序列会让它抛异常，所以用 try 兜底，解不出来就退回原串。
    */
   private fileNameFromUri(uri: string): string {
     let raw: string = uri;
@@ -373,7 +534,6 @@ struct Index {
     if (slash >= 0 && slash + 1 < uri.length) {
       raw = uri.substring(slash + 1);
     }
-    // 去掉查询串（有些 URI 会带 ?xxx）
     const q = raw.indexOf('?');
     if (q > 0) {
       raw = raw.substring(0, q);
@@ -385,25 +545,132 @@ struct Index {
     }
   }
 
-  private importFromUri(ctx: common.UIAbilityContext, uri: string): void {
+  private async pickBatch(images: boolean): Promise<void> {
+    if (this.busy || this.blocked) { return; }
+    this.busy = true;
+    this.importStatus = '';
+    const ctx = getContext(this) as common.UIAbilityContext;
     try {
-      const text = readTextByUri(uri);
-      if (text.length === 0) {
-        this.fileStatus = '文件为空或无法读取';
-        return;
+      let uris: string[] = [];
+      if (images) {
+        const opts = new photoAccessHelper.PhotoSelectOptions();
+        opts.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
+        opts.maxSelectNumber = 10;
+        uris = (await new photoAccessHelper.PhotoViewPicker().select(opts)).photoUris;
+      } else {
+        const opts = new picker.DocumentSelectOptions();
+        opts.maxSelectNumber = 10;
+        opts.fileSuffixFilters = ['.txt', '.md', '.markdown', '.pdf'];
+        uris = await new picker.DocumentViewPicker(ctx).select(opts);
       }
-      const name: string = this.fileNameFromUri(uri);
-      this.svc.importDocument({ title: name, source: 'file', uri: uri, text: text })
-        .then((r: ImportOutcome) => {
-          this.fileStatus = r.message;
-          if (r.ok) {
-            this.refreshStats();
-            this.persist();
+      let added = 0;
+      let manual = 0;
+      const failures: string[] = [];
+      for (let i = 0; i < uris.length; i++) {
+        const uri = uris[i];
+        let key = '';
+        let name = '图片 ' + (i + 1).toString();
+        this.importStatus = '正在导入 ' + (i + 1).toString() + ' / ' + uris.length.toString();
+        try {
+          name = this.fileNameFromUri(uri) || name;
+          let text = '';
+          if (images) {
+            key = copyPhoto(ctx, uri);
+            try {
+              const result = await new RealOcrEngine(ctx).recognize(uri);
+              if (result.error === undefined) { text = result.text.trim(); }
+            } catch (e) {}
+            if (text.length === 0) {
+              text = '原图已保存，请编辑补充文字';
+              manual++;
+            }
+          } else {
+            text = name.toLowerCase().endsWith('.pdf') ? await pdfText(ctx, uri) : readTextByUri(uri);
           }
-        })
-        .catch((_e: Error) => { this.fileStatus = '导入失败'; });
+          if (text.trim().length === 0) { throw new Error('没有文字层'); }
+          const result = await this.svc.importDocument({
+            title: name, source: images ? 'album' : 'file', uri: images ? key : uri, text: text
+          });
+          if (!result.ok) { throw new Error('未能入库'); }
+          added++;
+        } catch (e) {
+          removePhoto(ctx, key);
+          failures.push(name);
+        }
+      }
+      if (added > 0) {
+        this.favorites = false;
+        this.filter = '';
+        this.refreshStats();
+        this.persist();
+      }
+      this.importStatus = '已导入 ' + added.toString() + ' 份' +
+        (manual > 0 ? '，待补文字 ' + manual.toString() + ' 份' : '') +
+        (failures.length > 0 ? '。未导入 ' + failures.join('、') + '，请检查大小或文字层' : '');
     } catch (e) {
-      this.fileStatus = '读取文件失败';
+      this.importStatus = '未选取资料或选择器不可用';
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async backup(restore: boolean): Promise<void> {
+    if (this.busy || this.blocked) { return; }
+    this.busy = true;
+    this.pendingArchive = undefined;
+    this.pendingCount = 0;
+    const ctx = getContext(this) as common.UIAbilityContext;
+    try {
+      if (restore) {
+        this.pendingArchive = await selectArchive(ctx);
+        this.pendingCount = this.pendingArchive?.docs.length ?? 0;
+        this.backupStatus = this.pendingCount > 0 ? '将合并 ' + this.pendingCount.toString() + ' 份，保留本机原有资料' : '没有可导入的资料';
+      } else {
+        this.backupStatus = await exportArchive(ctx, this.svc.save()) ? '备份已导出' : '已取消';
+      }
+    } catch (e) {
+      this.backupStatus = '操作失败，请检查备份格式、大小和可用空间';
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async mergeBackup(): Promise<void> {
+    const snapshot = this.pendingArchive;
+    if (!snapshot || this.busy || this.blocked) { return; }
+    this.busy = true;
+    const ctx = getContext(this) as common.UIAbilityContext;
+    const created: string[] = [];
+    try {
+      const next = new LibraryService(new FakeOcrEngine());
+      next.load(this.svc.save());
+      let added = 0;
+      for (const d of snapshot.docs) {
+        if (d.uri === 'text:' && this.docs.some((old: DocItem) => old.text === d.text && old.title === d.title
+          && old.source === d.source && old.favorite === d.favorite && old.category === d.category
+          && JSON.stringify(old.tags) === JSON.stringify(d.tags))) { continue; }
+        const uri = restorePhoto(ctx, d);
+        created.push(uri);
+        const r = await next.importDocument({ title: d.title, source: d.source, uri: uri,
+          text: d.text, favorite: d.favorite, category: d.category, tags: d.tags });
+        if (!r.ok) { throw new Error('无效资料'); }
+        added++;
+      }
+      if (!writeText(ctx, 'library.json', next.save())) { throw new Error('写入失败'); }
+      this.svc = next;
+      created.length = 0;
+      this.refreshStats();
+      this.filter = '';
+      this.favorites = false;
+      this.persistStatus = '已保存到本机';
+      this.backupStatus = '已合并 ' + added.toString() + ' 份';
+    } catch (e) {
+      created.forEach((key: string) => removePhoto(ctx, key));
+      this.backupStatus = '合并失败，原存档已保留';
+    } finally {
+      this.pendingArchive = undefined;
+      this.pendingCount = 0;
+      this.busy = false;
     }
   }
 
@@ -421,57 +688,6 @@ struct Index {
   }
 
 
-
-  /**
-   * 从相册选一张图，识别后把文字填进导入框。
-   *
-   * 为什么用选择器而不是调相机：
-   * 相机需要 ohos.permission.CAMERA，会破坏本软件"零权限"的主张；
-   * 系统相册选择器不需要任何权限，由系统界面让用户挑选，
-   * 应用只拿到那一张图的 URI。
-   */
-  private pickImageAndOcr(): void {
-    this.pickStatus = '请在系统相册中选择图片…';
-    try {
-      const ctx = getContext(this) as common.UIAbilityContext;
-      // 局部变量不叫 picker：会遮蔽从 @kit.CoreFileKit 导入的 picker 模块
-      const photoPicker: photoAccessHelper.PhotoViewPicker = new photoAccessHelper.PhotoViewPicker();
-      const opts = new photoAccessHelper.PhotoSelectOptions();
-      opts.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
-      opts.maxSelectNumber = 1;
-
-      photoPicker.select(opts)
-        .then((res: photoAccessHelper.PhotoSelectResult) => {
-          if (res.photoUris.length === 0) {
-            this.pickStatus = '没有选择图片';
-            return;
-          }
-          const uri = res.photoUris[0];
-          this.pickStatus = '识别中…';
-          const engine = new RealOcrEngine(ctx);
-          engine.recognize(uri)
-            .then((r: OcrResult) => {
-              if (r.error !== undefined) {
-                this.pickStatus = r.error;
-                return;
-              }
-              // 识别结果填进导入框，由用户确认后再入库 ——
-              // 不直接入库，因为识别可能有错，用户需要看一眼
-              this.inputText = r.text;
-              if (this.inputTitle.length === 0) {
-                this.inputTitle = '图片导入 ' + new Date().toLocaleDateString();
-              }
-              this.ocrText = r.text;
-              this.ocrStatus = `识别成功：${r.text.length} 字 · 用时 ${r.elapsedMs} ms`;
-              this.pickStatus = '已填入下方输入框，确认后点「加入资料库」';
-            })
-            .catch((e: Error) => { this.pickStatus = '识别失败：' + e.message; });
-        })
-        .catch((e: Error) => { this.pickStatus = '选择图片失败：' + e.message; });
-    } catch (e) {
-      this.pickStatus = '无法打开相册选择器';
-    }
-  }
 
   /** OCR 质量测试：用已知答案的合成图集量化退化。 */
   private runQuality(): void {
@@ -568,11 +784,16 @@ struct Index {
   searchTab() {
     Column({ space: 10 }) {
       Row({ space: 8 }) {
-        TextInput({ placeholder: '搜索你的资料…', text: this.query })
+        TextInput({ placeholder: '搜索标题、正文或编号', text: this.query })
           .layoutWeight(1)
           .height(42)
           .fontSize(14)
-          .onChange((v: string) => { this.query = v; })
+          .onChange((v: string) => {
+            if (v !== this.query) {
+              this.query = v;
+              this.clearResults();
+            }
+          })
           .onSubmit(() => { this.doSearch(); })
         Button('搜索')
           .height(42)
@@ -581,15 +802,10 @@ struct Index {
       }
       .width('100%')
 
-      Row({ space: 8 }) {
-        Text('检索深度').fontSize(12).fontColor($r('app.color.text_secondary'))
-        Toggle({ type: ToggleType.Switch, isOn: this.useAutoK })
-          .onChange((on: boolean) => { this.useAutoK = on; })
-        Text(this.useAutoK ? '按得分分布自适应' : '固定 3 条')
-          .fontSize(12)
-          .fontColor($r('app.color.accent'))
+      if (this.query.length === 0) {
+        Text('本机资料 ' + this.docCount.toString() + ' 份 · 可选择两份资料对照')
+          .fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
       }
-      .width('100%')
 
       // 搜索历史：点一下就用那个词重搜
       if (this.history.length > 0) {
@@ -614,39 +830,107 @@ struct Index {
         .width('100%')
       }
 
-      // 决策解释条
-      if (this.kUsed > 0) {
-        Column({ space: 3 }) {
-          Text(`返回 ${this.kUsed} 条 · 来源 ${this.kSource} · 限制方 ${this.limitedBy}`)
-            .fontSize(11).fontColor($r('app.color.accent')).width('100%')
-          Text(`候选 ${this.candidateCount} 条 · 资源约束：${this.budgetReason}`)
-            .fontSize(10).fontColor($r('app.color.text_tertiary')).width('100%')
+      // 对照选择状态：选了 A 之后提示再选一份
+      if (this.pickA.length > 0) {
+        Row({ space: 8 }) {
+          Text(this.cmpStatus.length > 0 ? this.cmpStatus : `已选 A：${this.pickATitle}`)
+            .fontSize(10.5).fontColor($r('app.color.accent')).layoutWeight(1)
+          Text('取消')
+            .fontSize(10).fontColor($r('app.color.text_hint'))
+            .onClick(() => {
+              this.pickA = '';
+              this.pickATitle = '';
+              this.cmpStatus = '';
+            })
         }
-        .padding(8)
+        .padding(6)
         .width('100%')
-        .backgroundColor($r('app.color.info_bg'))
+        .backgroundColor($r('app.color.accent_bg'))
         .borderRadius(6)
       }
 
-      Text(this.searchStatus).fontSize(11).fontColor($r('app.color.text_tertiary')).width('100%')
+      // 可能相关的其他资料（来自资料关联）
+      if (this.relatedDocs.length > 0) {
+        Column({ space: 4 }) {
+          Text(`可能相关的其他资料（${this.relatedDocs.length}）`)
+            .fontSize(11).fontColor($r('app.color.accent')).width('100%')
+          ForEach(this.relatedDocs, (r: RelatedDoc) => {
+            Row({ space: 6 }) {
+              Text(this.titleOf(r.docId)).fontSize(11.5).layoutWeight(1)
+              if (r.relation === 'duplicate') {
+                Text('疑似副本').fontSize(9).fontColor($r('app.color.danger'))
+              }
+              Button(this.pickA === r.docId ? '已选 A' : '选作对照')
+                .fontSize(10).height(26)
+                .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.accent'))
+                .onClick(() => { this.pickForCompare(r.docId); })
+            }
+            .width('100%')
+          }, (r: RelatedDoc) => r.docId)
+        }
+        .padding(8)
+        .width('100%')
+        .backgroundColor($r('app.color.card_bg'))
+        .borderRadius(6)
+      }
 
+      Row({ space: 8 }) {
+        Text(this.searchStatus).fontSize(11).fontColor($r('app.color.text_tertiary')).layoutWeight(1)
+        if (!this.expanded && (this.hits.length > this.docGroups.length || (this.candidateCount > this.kUsed && this.kUsed < OPTS_EXPAND.topK))) {
+          Button('展开其余匹配')
+            .fontSize(10).height(26)
+            .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.accent'))
+            .onClick(() => { this.doExpand(); })
+        }
+        if (this.expanded) {
+          Text(this.candidateCount > this.kUsed ? '已取前 ' + this.kUsed.toString() + ' 条' : '已展开').fontSize(10).fontColor($r('app.color.text_hint'))
+        }
+      }
+      .width('100%')
+
+      // 结果按资料聚合展示；展开后同资料的其余命中块也一并列出
       List({ space: 8 }) {
-        ForEach(this.hits, (h: Hit) => {
+        ForEach(this.docGroups, (g: DocumentHits) => {
           ListItem() {
             Column({ space: 4 }) {
               Row({ space: 6 }) {
-                Text(this.titleOf(h.chunk.docId)).fontSize(13).fontWeight(FontWeight.Medium).layoutWeight(1)
-                Text(h.score.toFixed(2)).fontSize(10).fontColor($r('app.color.accent'))
+                Text(this.titleOf(g.docId)).fontSize(13).fontWeight(FontWeight.Medium).layoutWeight(1)
+                Button('查看全文').fontSize(11).height(30)
+                  .onClick(() => { this.openDetail(g.docId); })
               }
               .width('100%')
-              this.highlightText(h.chunk.text, h.spans)
+              this.highlightText(g.best.chunk.text, g.best.spans)
+              if (this.expanded && g.hits.length > 1) {
+                ForEach(g.hits, (h: Hit) => {
+                  if (h.chunk.id !== g.best.chunk.id) {
+                    Column({ space: 2 }) {
+                      Text('其余匹配').fontSize(9).fontColor($r('app.color.text_hint')).width('100%')
+                      this.highlightText(h.chunk.text, h.spans)
+                    }
+                    .padding({ left: 8, top: 4, bottom: 4 })
+                    .width('100%')
+                    .backgroundColor($r('app.color.info_bg'))
+                    .borderRadius(4)
+                  }
+                }, (h: Hit) => h.chunk.id)
+              } else if (g.hits.length > 1) {
+                Text(`同一资料另有 ${g.hits.length - 1} 处命中，可点「展开其余匹配」查看`)
+                  .fontSize(9.5).fontColor($r('app.color.text_hint')).width('100%')
+              }
+              Row({ space: 6 }) {
+                Button(this.pickA === g.docId ? '已选 A（点此取消）' : '选作对照')
+                  .fontSize(10).height(26)
+                  .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.accent'))
+                  .onClick(() => { this.pickForCompare(g.docId); })
+              }
+              .width('100%')
             }
             .padding(10)
             .width('100%')
             .backgroundColor($r('app.color.card_bg'))
             .borderRadius(8)
           }
-        }, (h: Hit) => h.chunk.id)
+        }, (g: DocumentHits) => g.docId + '#' + this.query + '#' + g.best.chunk.id + '#' + g.hits.length.toString())
       }
       .layoutWeight(1)
       .width('100%')
@@ -666,74 +950,67 @@ struct Index {
     return docId;
   }
 
+  private docLabel(d: DocItem): string {
+    const type = d.source === 'album' ? '图片' : (d.source === 'file' ? '文件' : '笔记');
+    const tags = (d.tags ?? []).join('  #');
+    return type + ' · ' + d.text.length.toString() + ' 字' +
+      (d.category ? ' · ' + d.category : '') + (tags.length > 0 ? '  #' + tags : '');
+  }
+
   @Builder
   libraryTab() {
     Column({ space: 10 }) {
-      Row({ space: 12 }) {
-        Text(`资料 ${this.docCount} 份`).fontSize(12).fontColor($r('app.color.text_primary'))
-        Text(`片段 ${this.chunkCount} 个`).fontSize(12).fontColor($r('app.color.text_primary'))
-        if (this.tombstone > 0) {
-          Text(`待整理 ${this.tombstone}`).fontSize(12).fontColor($r('app.color.danger'))
-        }
+      Row({ space: 10 }) {
+        Text('我的资料').fontSize(21).fontWeight(FontWeight.Bold)
+        Text(this.docCount.toString() + ' 份').fontSize(12).fontColor($r('app.color.text_secondary'))
+        Blank()
+        Text(this.persistStatus).fontSize(11).fontColor($r('app.color.text_secondary')).maxLines(2)
       }
       .width('100%')
-
-      // 持久化状态：让用户看得见"这次有没有存下来"
-      if (this.persistStatus.length > 0) {
-        Row({ space: 6 }) {
-          Text('存档').fontSize(10).fontColor($r('app.color.ok'))
-          Text(this.persistStatus).fontSize(10).fontColor($r('app.color.text_secondary')).layoutWeight(1)
-        }
-        .width('100%')
+      Row({ space: 8 }) {
+        Button('选图片').layoutWeight(1).height(38).fontSize(14)
+          .onClick(() => { this.pickBatch(true); })
+        Button('导入文件').layoutWeight(1).height(38).fontSize(14)
+          .onClick(() => { this.pickBatch(false); })
+        Button(this.composing ? '收起' : '写笔记').layoutWeight(1).height(38).fontSize(14)
+          .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.text_primary'))
+          .onClick(() => { this.composing = !this.composing; })
       }
-
-      Column({ space: 8 }) {
+      .enabled(!this.busy && !this.blocked)
+      .width('100%')
+      if (this.composing) {
         TextInput({ placeholder: '标题（可留空）', text: this.inputTitle })
-          .height(40).fontSize(13)
-          .onChange((v: string) => { this.inputTitle = v; })
-        TextArea({ placeholder: '粘贴或输入要入库的内容…', text: this.inputText })
-          .height(110).fontSize(13)
-          .onChange((v: string) => { this.inputText = v; })
-
-        Row({ space: 8 }) {
-          Button('从相册选图识别')
-            .height(34).fontSize(12)
-            .backgroundColor($r('app.color.accent'))
-            .onClick(() => { this.pickImageAndOcr(); })
-          Button('导入文件')
-            .height(34).fontSize(12)
-            .backgroundColor($r('app.color.accent_bg')).fontColor($r('app.color.accent'))
-            .onClick(() => { this.pickFileAndImport(); })
-        }
-        .width('100%')
-        if (this.pickStatus.length > 0) {
-          Text(this.pickStatus).fontSize(10).fontColor($r('app.color.text_secondary')).width('100%')
-        }
-        if (this.fileStatus.length > 0) {
-          Text(this.fileStatus).fontSize(10).fontColor($r('app.color.accent')).width('100%')
-        }
-        Row({ space: 8 }) {
-          Button('加入资料库')
-            .height(38).fontSize(13)
-            .onClick(() => { this.doImport(); })
-          if (this.importStatus.length > 0) {
-            Text(this.importStatus).fontSize(11).fontColor($r('app.color.ok')).layoutWeight(1)
-          }
-        }
-        .width('100%')
+          .height(40).fontSize(14).onChange((v: string) => { this.inputTitle = v; })
+        TextArea({ placeholder: '粘贴或输入内容', text: this.inputText })
+          .height(96).fontSize(14).onChange((v: string) => { this.inputText = v; })
+        Button('加入资料库').height(36).fontSize(14).enabled(!this.busy && !this.blocked)
+          .onClick(() => { this.doImport(); })
+      } else {
+        Text('每次最多 10 份 · 图片或文字 PDF 16 MB，TXT / MD 4 MB')
+          .fontSize(11).fontColor($r('app.color.text_secondary')).width('100%')
       }
-      .padding(10)
+      if (this.importStatus.length > 0) {
+        Text(this.importStatus).fontSize(12).maxLines(3).width('100%')
+      }
+      Row({ space: 8 }) {
+        TextInput({ placeholder: '筛选分类或标签', text: this.filter }).height(38).fontSize(13)
+          .layoutWeight(1).onChange((v: string) => { this.filter = v; })
+        Button(this.favorites ? '显示全部' : '只看收藏').height(36).fontSize(12)
+          .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.accent'))
+          .onClick(() => { this.favorites = !this.favorites; })
+      }
       .width('100%')
-      .backgroundColor($r('app.color.card_bg'))
-      .borderRadius(8)
-
+      if (filterDocs(this.docs, this.favorites, this.filter).length === 0) {
+        Text(this.docCount === 0 ? '添加第一份资料，之后可离线检索。' : '当前筛选条件下没有资料')
+          .fontSize(14).fontColor($r('app.color.text_secondary')).margin({ top: 32 })
+      }
       List({ space: 6 }) {
-        ForEach(this.docs, (d: DocItem) => {
+        ForEach(filterDocs(this.docs, this.favorites, this.filter).reverse(), (d: DocItem) => {
           ListItem() {
             Row({ space: 8 }) {
               Column({ space: 2 }) {
-                Text(d.title).fontSize(13).width('100%')
-                Text(`${d.source} · ${d.text.length} 字 · 点开查看`)
+                Text((d.favorite ? '★ ' : '') + d.title).fontSize(15).maxLines(2).width('100%')
+                Text(this.docLabel(d)).maxLines(2)
                   .fontSize(10).fontColor($r('app.color.text_tertiary')).width('100%')
               }
               .layoutWeight(1)
@@ -765,8 +1042,9 @@ struct Index {
             .borderRadius(8)
             .onClick(() => { this.openDetail(d.id); })
           }
-        }, (d: DocItem) => d.id)
+        }, (d: DocItem) => d.id + this.docLabel(d) + d.title + (d.favorite ? '*' : ''))
       }
+      .enabled(!this.busy)
       .layoutWeight(1)
       .width('100%')
     }
@@ -774,6 +1052,32 @@ struct Index {
     .width('100%')
     .height('100%')
     .backgroundColor($r('app.color.page_bg'))
+  }
+
+  @Builder
+  settingsTab() {
+    Column({ space: 16 }) {
+      Text('本地备份').fontSize(21).fontWeight(FontWeight.Bold).width('100%')
+      Text('备份包含资料文字、分类、标签、收藏及已保存的原图。PDF 仅保存提取的文字。请保管好未加密的备份文件。')
+        .fontSize(14).lineHeight(22).width('100%')
+      Text('单份备份上限 48 MB，原图合计不超过 34 MB。重复合并会再次导入图片。')
+        .fontSize(12).fontColor($r('app.color.text_secondary')).width('100%')
+      Row({ space: 10 }) {
+        Button('导出备份').layoutWeight(1).fontSize(14).onClick(() => { this.backup(false); })
+        Button('恢复备份').layoutWeight(1).fontSize(14).onClick(() => { this.backup(true); })
+      }.enabled(!this.busy && !this.blocked).width('100%')
+      Text(this.backupStatus).fontSize(13).width('100%')
+      if (this.pendingCount > 0) {
+        Row({ space: 12 }) {
+          Button('确认合并').onClick(() => { this.mergeBackup(); })
+          Button('取消').onClick(() => {
+            this.pendingArchive = undefined;
+            this.pendingCount = 0;
+            this.backupStatus = '';
+          })
+        }.enabled(!this.busy)
+      }
+    }.padding(18).width('100%').height('100%').backgroundColor($r('app.color.page_bg'))
   }
 
   /**
@@ -851,6 +1155,97 @@ struct Index {
     .scrollBar(BarState.Auto)
     .backgroundColor($r('app.color.page_bg'))
   }
+
+  /** 对照页：并排呈现两份资料的原句与事实差异，由用户判断采用哪份。 */
+  @Builder
+  compareView() {
+    Column({ space: 0 }) {
+      Row({ space: 10 }) {
+        Button('← 返回')
+          .fontSize(13).height(34)
+          .backgroundColor($r('app.color.subtle_bg')).fontColor($r('app.color.text_primary'))
+          .onClick(() => { this.closeCompare(); })
+        Text('内容对照')
+          .fontSize(14).fontWeight(FontWeight.Bold).layoutWeight(1)
+      }
+      .width('100%')
+      .padding({ left: 14, right: 14, top: 12, bottom: 10 })
+      .backgroundColor($r('app.color.page_bg'))
+
+      Scroll() {
+        Column({ space: 10 }) {
+          Text('只呈现原句与差异，由你判断采用哪份；原文没有明确日期时，不按导入顺序推断有效版本。')
+            .fontSize(10.5).fontColor($r('app.color.text_tertiary')).width('100%')
+          if (this.cmpIdentical) {
+            Text('两份内容完全相同。')
+              .fontSize(12).fontColor($r('app.color.ok')).width('100%')
+          } else if (this.cmpDuplicate) {
+            Text('两份正文仅相差转发前缀。')
+              .fontSize(11).fontColor($r('app.color.warn')).width('100%')
+          }
+
+          Text('差异项')
+            .fontSize(12).fontWeight(FontWeight.Medium).width('100%')
+          if (this.cmpDiffs.length === 0) {
+            Text('未发现可提取的字段差异，请核对下方原文。')
+              .fontSize(11).fontColor($r('app.color.text_secondary')).width('100%')
+          }
+          ForEach(this.cmpDiffs, (d: FactDiff) => {
+            Column({ space: 3 }) {
+              Text(this.factKindLabel(d.kind))
+                .fontSize(12).fontWeight(FontWeight.Medium).width('100%')
+              if (d.onlyA.length > 0) {
+                Text('A 独有：' + d.onlyA.join('、'))
+                  .fontSize(11).fontColor($r('app.color.accent')).width('100%')
+              }
+              if (d.onlyB.length > 0) {
+                Text('B 独有：' + d.onlyB.join('、'))
+                  .fontSize(11).fontColor($r('app.color.danger')).width('100%')
+              }
+            }
+            .padding(8)
+            .width('100%')
+            .backgroundColor($r('app.color.card_bg'))
+            .borderRadius(6)
+          }, (d: FactDiff) => d.kind)
+
+          Column({ space: 4 }) {
+            Text(`A · ${this.cmpTitleA}`)
+              .fontSize(12.5).fontWeight(FontWeight.Medium).width('100%')
+            ForEach(this.cmpSentA, (s: string, i: number) => {
+              Text(s).fontSize(12).width('100%').lineHeight(20)
+            }, (s: string, i: number) => 'a' + i.toString())
+          }
+          .padding(10)
+          .width('100%')
+          .backgroundColor($r('app.color.card_bg'))
+          .borderRadius(8)
+
+          Column({ space: 4 }) {
+            Text(`B · ${this.cmpTitleB}`)
+              .fontSize(12.5).fontWeight(FontWeight.Medium).width('100%')
+            ForEach(this.cmpSentB, (s: string, i: number) => {
+              Text(s).fontSize(12).width('100%').lineHeight(20)
+            }, (s: string, i: number) => 'b' + i.toString())
+          }
+          .padding(10)
+          .width('100%')
+          .backgroundColor($r('app.color.card_bg'))
+          .borderRadius(8)
+        }
+        .padding(14)
+        .width('100%')
+      }
+      .layoutWeight(1)
+      .width('100%')
+      .align(Alignment.TopStart)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor($r('app.color.page_bg'))
+  }
+
+  /** 详情页：查看与编辑一份资料。打开时替换主界面，返回即关闭。 */
   @Builder
   detailView() {
     Column({ space: 0 }) {
@@ -884,19 +1279,27 @@ struct Index {
           TextInput({ placeholder: '标题', text: this.detailTitle })
             .height(40).fontSize(13)
             .onChange((v: string) => { this.detailTitle = v; })
+          TextInput({ placeholder: '分类，例如课程、生活', text: this.category })
+            .height(38).fontSize(14).maxLength(40).onChange((v: string) => { this.category = v; })
+          TextInput({ placeholder: '标签，用空格或逗号分隔', text: this.tags })
+            .height(38).fontSize(14).maxLength(128).onChange((v: string) => { this.tags = v; })
+          Button(this.detailFavorite ? '取消收藏' : '加入收藏').height(34).fontSize(13)
+            .onClick(() => { this.detailFavorite = !this.detailFavorite; })
           TextArea({ placeholder: '正文', text: this.detailText })
             .layoutWeight(1).fontSize(12.5)
             .onChange((v: string) => { this.detailText = v; })
         } else {
-          Text(this.detailTitle)
-            .fontSize(15).fontWeight(FontWeight.Bold).width('100%')
-          Text(`${this.detailText.length} 字`)
-            .fontSize(10).fontColor($r('app.color.text_tertiary')).width('100%')
+          Text((this.detailFavorite ? '★ ' : '') + this.detailTitle)
+            .fontSize(18).fontWeight(FontWeight.Bold).width('100%').maxLines(2)
+          Text(this.category + (this.tags ? '  ' + this.tags : '')).fontSize(12).width('100%')
           Scroll() {
-            Text(this.detailText)
-              .fontSize(12.5)
-              .width('100%')
-              .lineHeight(21)
+            Column({ space: 14 }) {
+              if (this.picture.length > 0) {
+                Image(this.picture).width('100%').objectFit(ImageFit.Contain)
+                  .onError(() => { this.detailStatus = '原图读取失败'; })
+              }
+              Text(this.detailText).fontSize(15).width('100%').lineHeight(24).copyOption(CopyOptions.InApp)
+            }.width('100%')
           }
           .layoutWeight(1)
           .width('100%')
@@ -950,13 +1353,16 @@ struct Index {
     //   限宽已经解决了"拉伸难看"这个主要问题。
     Column() {
       Column() {
-        if (this.detailOpen) {
+        if (this.compareOpen) {
+          this.compareView()
+        } else if (this.detailOpen) {
           this.detailView()
         } else {
           Tabs({ barPosition: BarPosition.End, index: this.currentTab }) {
             TabContent() { this.searchTab() }.tabBar('搜索')
             TabContent() { this.libraryTab() }.tabBar('资料')
             TabContent() { this.aboutTab() }.tabBar('关于')
+            TabContent() { this.settingsTab() }.tabBar('设置')
           }
           .onChange((i: number) => { this.currentTab = i; })
           .barHeight(52)
